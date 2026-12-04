@@ -20,7 +20,7 @@
    <url value="http://nictiz.nl/fhir/TestScript/xis-2-5-serve-1-pdfa-xml"/>
    <version value="stu3-2.0-patchlevel 2026.46"/>
    <name value="Xis_2_5_serve_1_pdfa_xml"/>
-   <title value="Scenario 2.5 - Serve one PDFA document - XML Format"/>
+   <title value="Scenario 2.5 - Serve one PDFA document of XXX-Schulte via an HTTP get. If PDFA documents are served through Binary resources, scenario 1.4 should be executed instead - XML Format"/>
    <status value="active"/>
    <publisher value="Nictiz"/>
    <contact>
@@ -31,7 +31,7 @@
          <use value="work"/>
       </telecom>
    </contact>
-   <description value="Scenario 2.5 - Serve one PDFA document of XXX-Schulte via an HTTP get. If PDFA documents are served through Binary resources, scenario 1.4 should be executed instead."/>
+   <description value="Qualification of scenario 2.5 of the PDF/A Serve use case. See [the test file on the Nictiz wiki](https://informatiestandaarden.nictiz.nl/wiki/MedMij:V2020.01/PDFA_Beschikbaarstellen) for more information."/>
    <origin>
       <index value="1"/>
       <profile>
@@ -60,13 +60,15 @@
       <sourceId value="documentreference-search-response"/>
    </variable>
    <variable>
+      <extension url="http://fhir.interoplab.eu/fhir/StructureDefinition/Interoplab-CL-ext-variable-hardcoded">
+         <valueBoolean value="true"/>
+      </extension>
       <name value="X-Correlation-ID"/>
       <defaultValue value="${UUID}"/>
-      <description value="X-Correlation-ID, by default a UUID following the MedMij Afsprakenstelsel. Does not have to be edited, see https://nictiz.atlassian.net/browse/MM-5132 for more information"/>
+      <description value="Automatically generated UUID for the X-Correlation-ID header required by the MedMij Afsprakenstelsel. See https://nictiz.atlassian.net/browse/MM-5132 for more information."/>
    </variable>
    <test id="scenario2-5-serve-1-documentreference">
-      <name value="Scenario 2.5 - Search DocumentReference"/>
-      <description value="Serve DocumentReference resources."/>
+      <description value="Serve DocumentReference resources and check the response"/>
       <action>
          <operation>
             <type>
@@ -74,7 +76,7 @@
                <code value="search"/>
             </type>
             <resource value="DocumentReference"/>
-            <description value="Test XIS server to serve DocumentReference resources."/>
+            <description value="Receive a FHIR search on DocumentReference, including 'status' parameter, and send a response"/>
             <accept value="xml"/>
             <destination value="1"/>
             <encodeRequestUrl value="true"/>
@@ -122,7 +124,7 @@
       </action>
       <action>
          <assert>
-            <description value="Confirm that all returned resources contain an Resource.id except when temporary ids are used in the Bundle. The only time that a resource does not have an id is when it is being submitted to the server using a create operation: https://www.hl7.org/fhir/STU3/resource-definitions.html#Resource.id"/>
+            <description value="Confirm that every Bundle entry contains a resource.id or has a fullUrl formatted as a UUID URN or OID URN. For more information see https://www.hl7.org/fhir/STU3/resource-definitions.html#Resource.id"/>
             <direction value="response"/>
             <expression value="Bundle.entry.all( $this.fullUrl.matches('^urn:oid:[0-2](\\.(0|[1-9]\\d*))*$') or $this.fullUrl.matches('^urn:uuid:[A-Fa-f\\d]{8}-[A-Fa-f\\d]{4}-[A-Fa-f\\d]{4}-[A-Fa-f\\d]{4}-[A-Fa-f\\d]{12}$') or $this.resource.id.exists())"/>
             <stopTestOnFail value="false"/>
@@ -142,7 +144,7 @@
          <assert>
             <description value="Confirm that the fullUrl does not disagree with the id in the resource, see http://hl7.org/fhir/stu3/bundle-definitions.html#Bundle.entry.fullUrl"/>
             <direction value="response"/>
-            <expression value="Bundle.entry.where(fullUrl.exists() and resource.id.exists()).all($this.fullUrl.endsWith($this.resource.id))"/>
+            <expression value="Bundle.entry.where(fullUrl.exists() and resource.id.exists()).all( fullUrl.matches('^((http|https)://([A-Za-z0-9\\.:%$-]*/)+)?' &amp; '[A-Z][A-Za-z0-9]*/[A-Za-z0-9.-]{1,64}$') implies fullUrl.endsWith('/' &amp; $this.resource.id))"/>
             <stopTestOnFail value="false"/>
             <warningOnly value="false"/>
          </assert>
@@ -158,7 +160,7 @@
       </action>
       <action>
          <assert>
-            <description value="Confirm that the returned Bundle conforms to the base FHIR specification and the resources to the stated profiles in the meta.profile tag."/>
+            <description value="Confirm that the Bundle conforms to the base FHIR specification and its resources conform to the profiles declared in meta.profile."/>
             <direction value="response"/>
             <stopTestOnFail value="false"/>
             <validateProfileId value="Bundle-profile"/>
@@ -178,14 +180,14 @@
          <assert>
             <description value="Confirm that the OID of the zib valueset is not used for the system of a coding element."/>
             <direction value="response"/>
-            <expression value="Bundle.descendants().where($this.is(coding)).where(system.startsWith('urn:oid:2.16.840.1.113883.2.4.3.11.60.40.2')).exists().not()"/>
+            <expression value="Bundle.descendants().where($this.is(Coding)).where(system.startsWith('urn:oid:2.16.840.1.113883.2.4.3.11.60.40.2')).exists().not()"/>
             <stopTestOnFail value="false"/>
             <warningOnly value="false"/>
          </assert>
       </action>
       <action>
          <assert>
-            <description value="Confirm that all CodeableConcept elements contain either a coding.display or a text value if no Coding exists or has an extension (e.g. a nullFlavor or data-absent-reason extension). For more information see https://informatiestandaarden.nictiz.nl/wiki/FHIR:V1.0_FHIR_IG_STU3Use_of_coded_concepts."/>
+            <description value="Confirm that every CodeableConcept contains at least one coding.display, a text value, or an extension (e.g. a nullFlavor or data-absent-reason extension) on the CodeableConcept. For more information see https://informatiestandaarden.nictiz.nl/wiki/FHIR:V1.0_FHIR_IG_STU3Use_of_coded_concepts."/>
             <direction value="response"/>
             <expression value="Bundle.descendants().where($this.is(CodeableConcept)) .all(coding.display.exists() or text.exists() or extension.exists())"/>
             <stopTestOnFail value="false"/>
@@ -194,7 +196,7 @@
       </action>
       <action>
          <assert>
-            <description value="Confirm that all References have a display value, see https://informatiestandaarden.nictiz.nl/wiki/FHIR:V1.0_FHIR_IG_STU3#Use_of_the_reference_datatype."/>
+            <description value="Confirm that every Reference contains a display value, a data-absent-reason extension, or a nullFlavor extension. For more information see https://informatiestandaarden.nictiz.nl/wiki/FHIR:V1.0_FHIR_IG_STU3#Use_of_the_reference_datatype."/>
             <direction value="response"/>
             <expression value="Bundle.descendants().where($this.is(Reference)).all(display.exists() or extension.where(url = 'http://hl7.org/fhir/StructureDefinition/data-absent-reason').exists() or extension.where(url = 'http://hl7.org/fhir/StructureDefinition/iso21090-nullFlavor').exists())"/>
             <stopTestOnFail value="false"/>
@@ -212,7 +214,7 @@
       </action>
       <action>
          <assert>
-            <description value="Confirm that Bundle does not use Burgerservicenummer (BSN) anywhere."/>
+            <description value="Confirm that the Bundle contains no identifier with system http://fhir.nl/fhir/NamingSystem/bsn and a non-empty value without extensions on that value."/>
             <direction value="response"/>
             <expression value="Bundle.descendants().select(identifier.where(system = 'http://fhir.nl/fhir/NamingSystem/bsn').where(value.empty().not() and value.extension.exists().not())).count() = 0"/>
             <stopTestOnFail value="false"/>
@@ -239,7 +241,7 @@
       </action>
       <action>
          <assert>
-            <description value="Confirm that Bundle does not use Burgerservicenummer (BSN) in the self link."/>
+            <description value="Confirm that no Bundle link URL contains the BSN NamingSystem URI http://fhir.nl/fhir/NamingSystem/bsn."/>
             <direction value="response"/>
             <expression value="Bundle.link.url.contains('http://fhir.nl/fhir/NamingSystem/bsn') = false"/>
             <stopTestOnFail value="false"/>
@@ -287,15 +289,14 @@
       </action>
    </test>
    <test id="scenario2-5-serve-pdfa-document">
-      <name value="Scenario 2.5 - Get PDFA"/>
-      <description value="Serve PDFA document via an HTTP get."/>
+      <description value="Serve PDFA document via an HTTP get and check the response"/>
       <action>
          <operation>
             <type>
                <system value="http://hl7.org/fhir/http-operations"/>
                <code value="get"/>
             </type>
-            <description value="Test XIS server get operation for a document on a known location, using the fullURL."/>
+            <description value="Receive an HTTP GET for the PDF/A document at the referenced URL, including an 'Authorization' header, and send a response"/>
             <destination value="1"/>
             <encodeRequestUrl value="true"/>
             <origin value="1"/>
@@ -331,15 +332,14 @@
       </action>
    </test>
    <test id="scenario2-5-serve-pdfa-document-control">
-      <name value="Scenario 2.5 - Get PDFA without authorization header"/>
-      <description value="Test XIS Server to have control over the reference obtained from the DocumentReference.content.attachment.url. This test resolves the fullURL without an authorization header. The request should fail to confirm that the XIS has control over the context. The expected response code is not 200 (OK) but should be e.g. 401, 403 or 404."/>
+      <description value="Verify control over the document URL in the DocumentReference.content.attachment.url and check the response. This test resolves the fullURL without an authorization header. The request should fail to confirm that the XIS has control over the context. The expected response code is not 200 (OK) but should be e.g. 401, 403 or 404"/>
       <action>
          <operation>
             <type>
                <system value="http://hl7.org/fhir/http-operations"/>
                <code value="get"/>
             </type>
-            <description value="Test XIS server get operation for a document on a known location, using the fullURL."/>
+            <description value="Receive an HTTP GET for the PDF/A document at the referenced URL, without an 'Authorization' header, and reject the unauthorized request"/>
             <encodeRequestUrl value="true"/>
             <extension url="http://fhir.interoplab.eu/fhir/StructureDefinition/Interoplab-CL-ext-operation-skip-auth-methods">
                <valueBoolean value="true"/>
