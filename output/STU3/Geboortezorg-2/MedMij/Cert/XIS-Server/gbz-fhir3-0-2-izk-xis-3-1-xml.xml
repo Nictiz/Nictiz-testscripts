@@ -18,9 +18,9 @@
       </extension>
    </extension>
    <url value="http://nictiz.nl/fhir/TestScript/gbz-fhir3-0-2-ikz-xis-3-1-xml"/>
-   <version value="stu3-3.0-patchlevel 2026.46"/>
+   <version value="stu3-3.0-patchlevel 2026.50"/>
    <name value="Nictiz_Geboortezorg___Server___Scenario_3_1___Serve_Integrale_Zwangerschapskaart_resources_of_first_pregnancy_of_Leonie_Osse_xml"/>
-   <title value="Nictiz Geboortezorg - Server - Scenario 3.1 - Serve Integrale Zwangerschapskaart resources of first pregnancy of Leonie Osse - XML Format"/>
+   <title value="Scenario 3.1 - Serve Integrale Zwangerschapskaart resources of first pregnancy of Leonie Osse - XML Format"/>
    <status value="active"/>
    <publisher value="Nictiz"/>
    <contact>
@@ -31,7 +31,7 @@
          <use value="work"/>
       </telecom>
    </contact>
-   <description value="Scenario 3.1: Serve Integrale Zwangerschapskaart resources of first pregnancy of Leonie Osse"/>
+   <description value="Qualification of scenario 3.1 of the Birth Care - Pregnancy Card Ultrasound Serve use case. See [the test file on the Nictiz wiki](https://informatiestandaarden.nictiz.nl/wiki/gz:Integrale_Zwangerschapskaart_Echo_Beschikbaarstellen) for more information."/>
    <origin>
       <index value="1"/>
       <profile>
@@ -62,13 +62,15 @@
       <defaultValue value="${CURRENTDATE}"/>
    </variable>
    <variable>
+      <extension url="http://fhir.interoplab.eu/fhir/StructureDefinition/Interoplab-CL-ext-variable-hardcoded">
+         <valueBoolean value="true"/>
+      </extension>
       <name value="X-Correlation-ID"/>
       <defaultValue value="${UUID}"/>
-      <description value="X-Correlation-ID, by default a UUID following the MedMij Afsprakenstelsel. Does not have to be edited, see https://nictiz.atlassian.net/browse/MM-5132 for more information"/>
+      <description value="Automatically generated UUID for the X-Correlation-ID header required by the MedMij Afsprakenstelsel. See https://nictiz.atlassian.net/browse/MM-5132 for more information."/>
    </variable>
    <test id="1-ServeWoman">
-      <name value="1-ServeWoman"/>
-      <description value="Query Patient resource for HCIM Patient"/>
+      <description value="Retrieve zib-Patient instance and check the response"/>
       <action>
          <operation>
             <type>
@@ -76,7 +78,7 @@
                <code value="search"/>
             </type>
             <resource value="Patient"/>
-            <description value="Test XIS server to serve Patient resources."/>
+            <description value="Receive a FHIR search on Patient, and send a response"/>
             <accept value="xml"/>
             <destination value="1"/>
             <encodeRequestUrl value="true"/>
@@ -122,7 +124,7 @@
       </action>
       <action>
          <assert>
-            <description value="Confirm that all returned resources contain an Resource.id except when temporary ids are used in the Bundle. The only time that a resource does not have an id is when it is being submitted to the server using a create operation: https://www.hl7.org/fhir/STU3/resource-definitions.html#Resource.id"/>
+            <description value="Confirm that every Bundle entry contains a resource.id or has a fullUrl formatted as a UUID URN or OID URN. For more information see https://www.hl7.org/fhir/STU3/resource-definitions.html#Resource.id"/>
             <direction value="response"/>
             <expression value="Bundle.entry.all( $this.fullUrl.matches('^urn:oid:[0-2](\\.(0|[1-9]\\d*))*$') or $this.fullUrl.matches('^urn:uuid:[A-Fa-f\\d]{8}-[A-Fa-f\\d]{4}-[A-Fa-f\\d]{4}-[A-Fa-f\\d]{4}-[A-Fa-f\\d]{12}$') or $this.resource.id.exists())"/>
             <stopTestOnFail value="false"/>
@@ -142,7 +144,7 @@
          <assert>
             <description value="Confirm that the fullUrl does not disagree with the id in the resource, see http://hl7.org/fhir/stu3/bundle-definitions.html#Bundle.entry.fullUrl"/>
             <direction value="response"/>
-            <expression value="Bundle.entry.where(fullUrl.exists() and resource.id.exists()).all($this.fullUrl.endsWith($this.resource.id))"/>
+            <expression value="Bundle.entry.where(fullUrl.exists() and resource.id.exists()).all( fullUrl.matches('^((http|https)://([A-Za-z0-9\\.:%$-]*/)+)?' &amp; '[A-Z][A-Za-z0-9]*/[A-Za-z0-9.-]{1,64}$') implies fullUrl.endsWith('/' &amp; $this.resource.id))"/>
             <stopTestOnFail value="false"/>
             <warningOnly value="false"/>
          </assert>
@@ -158,7 +160,7 @@
       </action>
       <action>
          <assert>
-            <description value="Confirm that the returned Bundle conforms to the base FHIR specification and the resources to the stated profiles in the meta.profile tag."/>
+            <description value="Confirm that the Bundle conforms to the base FHIR specification and its resources conform to the profiles declared in meta.profile."/>
             <direction value="response"/>
             <stopTestOnFail value="false"/>
             <validateProfileId value="Bundle-profile"/>
@@ -178,14 +180,14 @@
          <assert>
             <description value="Confirm that the OID of the zib valueset is not used for the system of a coding element."/>
             <direction value="response"/>
-            <expression value="Bundle.descendants().where($this.is(coding)).where(system.startsWith('urn:oid:2.16.840.1.113883.2.4.3.11.60.40.2')).exists().not()"/>
+            <expression value="Bundle.descendants().where($this.is(Coding)).where(system.startsWith('urn:oid:2.16.840.1.113883.2.4.3.11.60.40.2')).exists().not()"/>
             <stopTestOnFail value="false"/>
             <warningOnly value="false"/>
          </assert>
       </action>
       <action>
          <assert>
-            <description value="Confirm that all CodeableConcept elements contain either a coding.display or a text value if no Coding exists or has an extension (e.g. a nullFlavor or data-absent-reason extension). For more information see https://informatiestandaarden.nictiz.nl/wiki/FHIR:V1.0_FHIR_IG_STU3Use_of_coded_concepts."/>
+            <description value="Confirm that every CodeableConcept contains at least one coding.display, a text value, or an extension (e.g. a nullFlavor or data-absent-reason extension) on the CodeableConcept. For more information see https://informatiestandaarden.nictiz.nl/wiki/FHIR:V1.0_FHIR_IG_STU3Use_of_coded_concepts."/>
             <direction value="response"/>
             <expression value="Bundle.descendants().where($this.is(CodeableConcept)) .all(coding.display.exists() or text.exists() or extension.exists())"/>
             <stopTestOnFail value="false"/>
@@ -194,7 +196,7 @@
       </action>
       <action>
          <assert>
-            <description value="Confirm that all References have a display value, see https://informatiestandaarden.nictiz.nl/wiki/FHIR:V1.0_FHIR_IG_STU3#Use_of_the_reference_datatype."/>
+            <description value="Confirm that every Reference contains a display value, a data-absent-reason extension, or a nullFlavor extension. For more information see https://informatiestandaarden.nictiz.nl/wiki/FHIR:V1.0_FHIR_IG_STU3#Use_of_the_reference_datatype."/>
             <direction value="response"/>
             <expression value="Bundle.descendants().where($this.is(Reference)).all(display.exists() or extension.where(url = 'http://hl7.org/fhir/StructureDefinition/data-absent-reason').exists() or extension.where(url = 'http://hl7.org/fhir/StructureDefinition/iso21090-nullFlavor').exists())"/>
             <stopTestOnFail value="false"/>
@@ -212,7 +214,7 @@
       </action>
       <action>
          <assert>
-            <description value="Confirm that Bundle does not use Burgerservicenummer (BSN) anywhere."/>
+            <description value="Confirm that the Bundle contains no identifier with system http://fhir.nl/fhir/NamingSystem/bsn and a non-empty value without extensions on that value."/>
             <direction value="response"/>
             <expression value="Bundle.descendants().select(identifier.where(system = 'http://fhir.nl/fhir/NamingSystem/bsn').where(value.empty().not() and value.extension.exists().not())).count() = 0"/>
             <stopTestOnFail value="false"/>
@@ -239,7 +241,7 @@
       </action>
       <action>
          <assert>
-            <description value="Confirm that Bundle does not use Burgerservicenummer (BSN) in the self link."/>
+            <description value="Confirm that no Bundle link URL contains the BSN NamingSystem URI http://fhir.nl/fhir/NamingSystem/bsn."/>
             <direction value="response"/>
             <expression value="Bundle.link.url.contains('http://fhir.nl/fhir/NamingSystem/bsn') = false"/>
             <stopTestOnFail value="false"/>
@@ -248,7 +250,7 @@
       </action>
       <action>
          <assert>
-            <description value="Confirm that the response Bundle contains 1 Patient resource(s)."/>
+            <description value="Confirm that the response Bundle contains at least 1 Patient resource(s)."/>
             <direction value="response"/>
             <expression value="Bundle.entry.where(resource.is(Patient)).count() &gt;= 1"/>
             <stopTestOnFail value="false"/>
@@ -257,8 +259,7 @@
       </action>
    </test>
    <test id="2-ServePayer">
-      <name value="2-ServePayer"/>
-      <description value="Query Coverage resource for HCIM Payer"/>
+      <description value="Retrieve zib-Payer instance and check the response"/>
       <action>
          <operation>
             <type>
@@ -266,7 +267,7 @@
                <code value="search"/>
             </type>
             <resource value="Coverage"/>
-            <description value="Test XIS server to serve Coverage resources."/>
+            <description value="Receive a FHIR search on Coverage, and send a response"/>
             <accept value="xml"/>
             <destination value="1"/>
             <encodeRequestUrl value="true"/>
@@ -312,7 +313,7 @@
       </action>
       <action>
          <assert>
-            <description value="Confirm that all returned resources contain an Resource.id except when temporary ids are used in the Bundle. The only time that a resource does not have an id is when it is being submitted to the server using a create operation: https://www.hl7.org/fhir/STU3/resource-definitions.html#Resource.id"/>
+            <description value="Confirm that every Bundle entry contains a resource.id or has a fullUrl formatted as a UUID URN or OID URN. For more information see https://www.hl7.org/fhir/STU3/resource-definitions.html#Resource.id"/>
             <direction value="response"/>
             <expression value="Bundle.entry.all( $this.fullUrl.matches('^urn:oid:[0-2](\\.(0|[1-9]\\d*))*$') or $this.fullUrl.matches('^urn:uuid:[A-Fa-f\\d]{8}-[A-Fa-f\\d]{4}-[A-Fa-f\\d]{4}-[A-Fa-f\\d]{4}-[A-Fa-f\\d]{12}$') or $this.resource.id.exists())"/>
             <stopTestOnFail value="false"/>
@@ -332,7 +333,7 @@
          <assert>
             <description value="Confirm that the fullUrl does not disagree with the id in the resource, see http://hl7.org/fhir/stu3/bundle-definitions.html#Bundle.entry.fullUrl"/>
             <direction value="response"/>
-            <expression value="Bundle.entry.where(fullUrl.exists() and resource.id.exists()).all($this.fullUrl.endsWith($this.resource.id))"/>
+            <expression value="Bundle.entry.where(fullUrl.exists() and resource.id.exists()).all( fullUrl.matches('^((http|https)://([A-Za-z0-9\\.:%$-]*/)+)?' &amp; '[A-Z][A-Za-z0-9]*/[A-Za-z0-9.-]{1,64}$') implies fullUrl.endsWith('/' &amp; $this.resource.id))"/>
             <stopTestOnFail value="false"/>
             <warningOnly value="false"/>
          </assert>
@@ -348,7 +349,7 @@
       </action>
       <action>
          <assert>
-            <description value="Confirm that the returned Bundle conforms to the base FHIR specification and the resources to the stated profiles in the meta.profile tag."/>
+            <description value="Confirm that the Bundle conforms to the base FHIR specification and its resources conform to the profiles declared in meta.profile."/>
             <direction value="response"/>
             <stopTestOnFail value="false"/>
             <validateProfileId value="Bundle-profile"/>
@@ -368,14 +369,14 @@
          <assert>
             <description value="Confirm that the OID of the zib valueset is not used for the system of a coding element."/>
             <direction value="response"/>
-            <expression value="Bundle.descendants().where($this.is(coding)).where(system.startsWith('urn:oid:2.16.840.1.113883.2.4.3.11.60.40.2')).exists().not()"/>
+            <expression value="Bundle.descendants().where($this.is(Coding)).where(system.startsWith('urn:oid:2.16.840.1.113883.2.4.3.11.60.40.2')).exists().not()"/>
             <stopTestOnFail value="false"/>
             <warningOnly value="false"/>
          </assert>
       </action>
       <action>
          <assert>
-            <description value="Confirm that all CodeableConcept elements contain either a coding.display or a text value if no Coding exists or has an extension (e.g. a nullFlavor or data-absent-reason extension). For more information see https://informatiestandaarden.nictiz.nl/wiki/FHIR:V1.0_FHIR_IG_STU3Use_of_coded_concepts."/>
+            <description value="Confirm that every CodeableConcept contains at least one coding.display, a text value, or an extension (e.g. a nullFlavor or data-absent-reason extension) on the CodeableConcept. For more information see https://informatiestandaarden.nictiz.nl/wiki/FHIR:V1.0_FHIR_IG_STU3Use_of_coded_concepts."/>
             <direction value="response"/>
             <expression value="Bundle.descendants().where($this.is(CodeableConcept)) .all(coding.display.exists() or text.exists() or extension.exists())"/>
             <stopTestOnFail value="false"/>
@@ -384,7 +385,7 @@
       </action>
       <action>
          <assert>
-            <description value="Confirm that all References have a display value, see https://informatiestandaarden.nictiz.nl/wiki/FHIR:V1.0_FHIR_IG_STU3#Use_of_the_reference_datatype."/>
+            <description value="Confirm that every Reference contains a display value, a data-absent-reason extension, or a nullFlavor extension. For more information see https://informatiestandaarden.nictiz.nl/wiki/FHIR:V1.0_FHIR_IG_STU3#Use_of_the_reference_datatype."/>
             <direction value="response"/>
             <expression value="Bundle.descendants().where($this.is(Reference)).all(display.exists() or extension.where(url = 'http://hl7.org/fhir/StructureDefinition/data-absent-reason').exists() or extension.where(url = 'http://hl7.org/fhir/StructureDefinition/iso21090-nullFlavor').exists())"/>
             <stopTestOnFail value="false"/>
@@ -402,7 +403,7 @@
       </action>
       <action>
          <assert>
-            <description value="Confirm that Bundle does not use Burgerservicenummer (BSN) anywhere."/>
+            <description value="Confirm that the Bundle contains no identifier with system http://fhir.nl/fhir/NamingSystem/bsn and a non-empty value without extensions on that value."/>
             <direction value="response"/>
             <expression value="Bundle.descendants().select(identifier.where(system = 'http://fhir.nl/fhir/NamingSystem/bsn').where(value.empty().not() and value.extension.exists().not())).count() = 0"/>
             <stopTestOnFail value="false"/>
@@ -429,7 +430,7 @@
       </action>
       <action>
          <assert>
-            <description value="Confirm that Bundle does not use Burgerservicenummer (BSN) in the self link."/>
+            <description value="Confirm that no Bundle link URL contains the BSN NamingSystem URI http://fhir.nl/fhir/NamingSystem/bsn."/>
             <direction value="response"/>
             <expression value="Bundle.link.url.contains('http://fhir.nl/fhir/NamingSystem/bsn') = false"/>
             <stopTestOnFail value="false"/>
@@ -438,7 +439,7 @@
       </action>
       <action>
          <assert>
-            <description value="Confirm that the response Bundle contains 0 Coverage resource(s)."/>
+            <description value="Confirm that the response Bundle contains at least 0 Coverage resource(s)."/>
             <direction value="response"/>
             <expression value="Bundle.entry.where(resource.is(Coverage)).count() &gt;= 0"/>
             <stopTestOnFail value="false"/>
@@ -447,8 +448,7 @@
       </action>
    </test>
    <test id="3-ServeMaternalRecord">
-      <name value="3-ServeMaternalRecord"/>
-      <description value="Test Server query operation for MaternalRecord (EpisodeOfCare) including managing organization (Organization) and care manager (Practitioner)"/>
+      <description value="Serve MaternalRecord (EpisodeOfCare) including managing organization (Organization) and care manager (Practitioner) and check the response"/>
       <action>
          <operation>
             <type>
@@ -456,7 +456,7 @@
                <code value="search"/>
             </type>
             <resource value="EpisodeOfCare"/>
-            <description value="Test XIS server to serve EpisodeOfCare resources."/>
+            <description value="Receive a FHIR search on EpisodeOfCare, including 'type', 'status' and two '_include' parameters, and send a response"/>
             <accept value="xml"/>
             <destination value="1"/>
             <encodeRequestUrl value="true"/>
@@ -504,7 +504,7 @@
       </action>
       <action>
          <assert>
-            <description value="Confirm that all returned resources contain an Resource.id except when temporary ids are used in the Bundle. The only time that a resource does not have an id is when it is being submitted to the server using a create operation: https://www.hl7.org/fhir/STU3/resource-definitions.html#Resource.id"/>
+            <description value="Confirm that every Bundle entry contains a resource.id or has a fullUrl formatted as a UUID URN or OID URN. For more information see https://www.hl7.org/fhir/STU3/resource-definitions.html#Resource.id"/>
             <direction value="response"/>
             <expression value="Bundle.entry.all( $this.fullUrl.matches('^urn:oid:[0-2](\\.(0|[1-9]\\d*))*$') or $this.fullUrl.matches('^urn:uuid:[A-Fa-f\\d]{8}-[A-Fa-f\\d]{4}-[A-Fa-f\\d]{4}-[A-Fa-f\\d]{4}-[A-Fa-f\\d]{12}$') or $this.resource.id.exists())"/>
             <stopTestOnFail value="false"/>
@@ -524,7 +524,7 @@
          <assert>
             <description value="Confirm that the fullUrl does not disagree with the id in the resource, see http://hl7.org/fhir/stu3/bundle-definitions.html#Bundle.entry.fullUrl"/>
             <direction value="response"/>
-            <expression value="Bundle.entry.where(fullUrl.exists() and resource.id.exists()).all($this.fullUrl.endsWith($this.resource.id))"/>
+            <expression value="Bundle.entry.where(fullUrl.exists() and resource.id.exists()).all( fullUrl.matches('^((http|https)://([A-Za-z0-9\\.:%$-]*/)+)?' &amp; '[A-Z][A-Za-z0-9]*/[A-Za-z0-9.-]{1,64}$') implies fullUrl.endsWith('/' &amp; $this.resource.id))"/>
             <stopTestOnFail value="false"/>
             <warningOnly value="false"/>
          </assert>
@@ -540,7 +540,7 @@
       </action>
       <action>
          <assert>
-            <description value="Confirm that the returned Bundle conforms to the base FHIR specification and the resources to the stated profiles in the meta.profile tag."/>
+            <description value="Confirm that the Bundle conforms to the base FHIR specification and its resources conform to the profiles declared in meta.profile."/>
             <direction value="response"/>
             <stopTestOnFail value="false"/>
             <validateProfileId value="Bundle-profile"/>
@@ -560,14 +560,14 @@
          <assert>
             <description value="Confirm that the OID of the zib valueset is not used for the system of a coding element."/>
             <direction value="response"/>
-            <expression value="Bundle.descendants().where($this.is(coding)).where(system.startsWith('urn:oid:2.16.840.1.113883.2.4.3.11.60.40.2')).exists().not()"/>
+            <expression value="Bundle.descendants().where($this.is(Coding)).where(system.startsWith('urn:oid:2.16.840.1.113883.2.4.3.11.60.40.2')).exists().not()"/>
             <stopTestOnFail value="false"/>
             <warningOnly value="false"/>
          </assert>
       </action>
       <action>
          <assert>
-            <description value="Confirm that all CodeableConcept elements contain either a coding.display or a text value if no Coding exists or has an extension (e.g. a nullFlavor or data-absent-reason extension). For more information see https://informatiestandaarden.nictiz.nl/wiki/FHIR:V1.0_FHIR_IG_STU3Use_of_coded_concepts."/>
+            <description value="Confirm that every CodeableConcept contains at least one coding.display, a text value, or an extension (e.g. a nullFlavor or data-absent-reason extension) on the CodeableConcept. For more information see https://informatiestandaarden.nictiz.nl/wiki/FHIR:V1.0_FHIR_IG_STU3Use_of_coded_concepts."/>
             <direction value="response"/>
             <expression value="Bundle.descendants().where($this.is(CodeableConcept)) .all(coding.display.exists() or text.exists() or extension.exists())"/>
             <stopTestOnFail value="false"/>
@@ -576,7 +576,7 @@
       </action>
       <action>
          <assert>
-            <description value="Confirm that all References have a display value, see https://informatiestandaarden.nictiz.nl/wiki/FHIR:V1.0_FHIR_IG_STU3#Use_of_the_reference_datatype."/>
+            <description value="Confirm that every Reference contains a display value, a data-absent-reason extension, or a nullFlavor extension. For more information see https://informatiestandaarden.nictiz.nl/wiki/FHIR:V1.0_FHIR_IG_STU3#Use_of_the_reference_datatype."/>
             <direction value="response"/>
             <expression value="Bundle.descendants().where($this.is(Reference)).all(display.exists() or extension.where(url = 'http://hl7.org/fhir/StructureDefinition/data-absent-reason').exists() or extension.where(url = 'http://hl7.org/fhir/StructureDefinition/iso21090-nullFlavor').exists())"/>
             <stopTestOnFail value="false"/>
@@ -594,7 +594,7 @@
       </action>
       <action>
          <assert>
-            <description value="Confirm that Bundle does not use Burgerservicenummer (BSN) anywhere."/>
+            <description value="Confirm that the Bundle contains no identifier with system http://fhir.nl/fhir/NamingSystem/bsn and a non-empty value without extensions on that value."/>
             <direction value="response"/>
             <expression value="Bundle.descendants().select(identifier.where(system = 'http://fhir.nl/fhir/NamingSystem/bsn').where(value.empty().not() and value.extension.exists().not())).count() = 0"/>
             <stopTestOnFail value="false"/>
@@ -621,7 +621,7 @@
       </action>
       <action>
          <assert>
-            <description value="Confirm that Bundle does not use Burgerservicenummer (BSN) in the self link."/>
+            <description value="Confirm that no Bundle link URL contains the BSN NamingSystem URI http://fhir.nl/fhir/NamingSystem/bsn."/>
             <direction value="response"/>
             <expression value="Bundle.link.url.contains('http://fhir.nl/fhir/NamingSystem/bsn') = false"/>
             <stopTestOnFail value="false"/>
@@ -642,7 +642,7 @@
       </action>
       <action>
          <assert>
-            <description value="Confirm that the response Bundle contains 1 EpisodeOfCare resource(s)."/>
+            <description value="Confirm that the response Bundle contains at least 1 EpisodeOfCare resource(s)."/>
             <direction value="response"/>
             <expression value="Bundle.entry.where(resource.is(EpisodeOfCare)).count() &gt;= 1"/>
             <stopTestOnFail value="false"/>
@@ -651,8 +651,7 @@
       </action>
    </test>
    <test id="4-ServeConditions">
-      <name value="4-ServeConditions"/>
-      <description value="Test Server query operation for Conditions (including Pregnancy)"/>
+      <description value="Serve Conditions (including Pregnancy) and check the response"/>
       <action>
          <operation>
             <type>
@@ -660,7 +659,7 @@
                <code value="search"/>
             </type>
             <resource value="Condition"/>
-            <description value="Test XIS server to serve Condition resources."/>
+            <description value="Receive a FHIR search on Condition, including 'context' parameter, and send a response"/>
             <accept value="xml"/>
             <destination value="1"/>
             <encodeRequestUrl value="true"/>
@@ -707,7 +706,7 @@
       </action>
       <action>
          <assert>
-            <description value="Confirm that all returned resources contain an Resource.id except when temporary ids are used in the Bundle. The only time that a resource does not have an id is when it is being submitted to the server using a create operation: https://www.hl7.org/fhir/STU3/resource-definitions.html#Resource.id"/>
+            <description value="Confirm that every Bundle entry contains a resource.id or has a fullUrl formatted as a UUID URN or OID URN. For more information see https://www.hl7.org/fhir/STU3/resource-definitions.html#Resource.id"/>
             <direction value="response"/>
             <expression value="Bundle.entry.all( $this.fullUrl.matches('^urn:oid:[0-2](\\.(0|[1-9]\\d*))*$') or $this.fullUrl.matches('^urn:uuid:[A-Fa-f\\d]{8}-[A-Fa-f\\d]{4}-[A-Fa-f\\d]{4}-[A-Fa-f\\d]{4}-[A-Fa-f\\d]{12}$') or $this.resource.id.exists())"/>
             <stopTestOnFail value="false"/>
@@ -727,7 +726,7 @@
          <assert>
             <description value="Confirm that the fullUrl does not disagree with the id in the resource, see http://hl7.org/fhir/stu3/bundle-definitions.html#Bundle.entry.fullUrl"/>
             <direction value="response"/>
-            <expression value="Bundle.entry.where(fullUrl.exists() and resource.id.exists()).all($this.fullUrl.endsWith($this.resource.id))"/>
+            <expression value="Bundle.entry.where(fullUrl.exists() and resource.id.exists()).all( fullUrl.matches('^((http|https)://([A-Za-z0-9\\.:%$-]*/)+)?' &amp; '[A-Z][A-Za-z0-9]*/[A-Za-z0-9.-]{1,64}$') implies fullUrl.endsWith('/' &amp; $this.resource.id))"/>
             <stopTestOnFail value="false"/>
             <warningOnly value="false"/>
          </assert>
@@ -743,7 +742,7 @@
       </action>
       <action>
          <assert>
-            <description value="Confirm that the returned Bundle conforms to the base FHIR specification and the resources to the stated profiles in the meta.profile tag."/>
+            <description value="Confirm that the Bundle conforms to the base FHIR specification and its resources conform to the profiles declared in meta.profile."/>
             <direction value="response"/>
             <stopTestOnFail value="false"/>
             <validateProfileId value="Bundle-profile"/>
@@ -763,14 +762,14 @@
          <assert>
             <description value="Confirm that the OID of the zib valueset is not used for the system of a coding element."/>
             <direction value="response"/>
-            <expression value="Bundle.descendants().where($this.is(coding)).where(system.startsWith('urn:oid:2.16.840.1.113883.2.4.3.11.60.40.2')).exists().not()"/>
+            <expression value="Bundle.descendants().where($this.is(Coding)).where(system.startsWith('urn:oid:2.16.840.1.113883.2.4.3.11.60.40.2')).exists().not()"/>
             <stopTestOnFail value="false"/>
             <warningOnly value="false"/>
          </assert>
       </action>
       <action>
          <assert>
-            <description value="Confirm that all CodeableConcept elements contain either a coding.display or a text value if no Coding exists or has an extension (e.g. a nullFlavor or data-absent-reason extension). For more information see https://informatiestandaarden.nictiz.nl/wiki/FHIR:V1.0_FHIR_IG_STU3Use_of_coded_concepts."/>
+            <description value="Confirm that every CodeableConcept contains at least one coding.display, a text value, or an extension (e.g. a nullFlavor or data-absent-reason extension) on the CodeableConcept. For more information see https://informatiestandaarden.nictiz.nl/wiki/FHIR:V1.0_FHIR_IG_STU3Use_of_coded_concepts."/>
             <direction value="response"/>
             <expression value="Bundle.descendants().where($this.is(CodeableConcept)) .all(coding.display.exists() or text.exists() or extension.exists())"/>
             <stopTestOnFail value="false"/>
@@ -779,7 +778,7 @@
       </action>
       <action>
          <assert>
-            <description value="Confirm that all References have a display value, see https://informatiestandaarden.nictiz.nl/wiki/FHIR:V1.0_FHIR_IG_STU3#Use_of_the_reference_datatype."/>
+            <description value="Confirm that every Reference contains a display value, a data-absent-reason extension, or a nullFlavor extension. For more information see https://informatiestandaarden.nictiz.nl/wiki/FHIR:V1.0_FHIR_IG_STU3#Use_of_the_reference_datatype."/>
             <direction value="response"/>
             <expression value="Bundle.descendants().where($this.is(Reference)).all(display.exists() or extension.where(url = 'http://hl7.org/fhir/StructureDefinition/data-absent-reason').exists() or extension.where(url = 'http://hl7.org/fhir/StructureDefinition/iso21090-nullFlavor').exists())"/>
             <stopTestOnFail value="false"/>
@@ -797,7 +796,7 @@
       </action>
       <action>
          <assert>
-            <description value="Confirm that Bundle does not use Burgerservicenummer (BSN) anywhere."/>
+            <description value="Confirm that the Bundle contains no identifier with system http://fhir.nl/fhir/NamingSystem/bsn and a non-empty value without extensions on that value."/>
             <direction value="response"/>
             <expression value="Bundle.descendants().select(identifier.where(system = 'http://fhir.nl/fhir/NamingSystem/bsn').where(value.empty().not() and value.extension.exists().not())).count() = 0"/>
             <stopTestOnFail value="false"/>
@@ -824,7 +823,7 @@
       </action>
       <action>
          <assert>
-            <description value="Confirm that Bundle does not use Burgerservicenummer (BSN) in the self link."/>
+            <description value="Confirm that no Bundle link URL contains the BSN NamingSystem URI http://fhir.nl/fhir/NamingSystem/bsn."/>
             <direction value="response"/>
             <expression value="Bundle.link.url.contains('http://fhir.nl/fhir/NamingSystem/bsn') = false"/>
             <stopTestOnFail value="false"/>
@@ -845,7 +844,7 @@
       </action>
       <action>
          <assert>
-            <description value="Confirm that the response Bundle contains 2 Condition resource(s)."/>
+            <description value="Confirm that the response Bundle contains exactly 2 Condition resource(s)."/>
             <direction value="response"/>
             <expression value="Bundle.entry.where(resource.is(Condition)).count() = 2"/>
             <stopTestOnFail value="false"/>
@@ -873,8 +872,7 @@
       </action>
    </test>
    <test id="5-ServeEncounters">
-      <name value="5-ServeEncounters"/>
-      <description value="Test Server query operation for Encounters"/>
+      <description value="Serve Encounters and check the response"/>
       <action>
          <operation>
             <type>
@@ -882,7 +880,7 @@
                <code value="search"/>
             </type>
             <resource value="Encounter"/>
-            <description value="Test XIS server to serve Encounter resources."/>
+            <description value="Receive a FHIR search on Encounter, including 'episodeofcare' and '_include' parameters, and send a response"/>
             <accept value="xml"/>
             <destination value="1"/>
             <encodeRequestUrl value="true"/>
@@ -929,7 +927,7 @@
       </action>
       <action>
          <assert>
-            <description value="Confirm that all returned resources contain an Resource.id except when temporary ids are used in the Bundle. The only time that a resource does not have an id is when it is being submitted to the server using a create operation: https://www.hl7.org/fhir/STU3/resource-definitions.html#Resource.id"/>
+            <description value="Confirm that every Bundle entry contains a resource.id or has a fullUrl formatted as a UUID URN or OID URN. For more information see https://www.hl7.org/fhir/STU3/resource-definitions.html#Resource.id"/>
             <direction value="response"/>
             <expression value="Bundle.entry.all( $this.fullUrl.matches('^urn:oid:[0-2](\\.(0|[1-9]\\d*))*$') or $this.fullUrl.matches('^urn:uuid:[A-Fa-f\\d]{8}-[A-Fa-f\\d]{4}-[A-Fa-f\\d]{4}-[A-Fa-f\\d]{4}-[A-Fa-f\\d]{12}$') or $this.resource.id.exists())"/>
             <stopTestOnFail value="false"/>
@@ -949,7 +947,7 @@
          <assert>
             <description value="Confirm that the fullUrl does not disagree with the id in the resource, see http://hl7.org/fhir/stu3/bundle-definitions.html#Bundle.entry.fullUrl"/>
             <direction value="response"/>
-            <expression value="Bundle.entry.where(fullUrl.exists() and resource.id.exists()).all($this.fullUrl.endsWith($this.resource.id))"/>
+            <expression value="Bundle.entry.where(fullUrl.exists() and resource.id.exists()).all( fullUrl.matches('^((http|https)://([A-Za-z0-9\\.:%$-]*/)+)?' &amp; '[A-Z][A-Za-z0-9]*/[A-Za-z0-9.-]{1,64}$') implies fullUrl.endsWith('/' &amp; $this.resource.id))"/>
             <stopTestOnFail value="false"/>
             <warningOnly value="false"/>
          </assert>
@@ -965,7 +963,7 @@
       </action>
       <action>
          <assert>
-            <description value="Confirm that the returned Bundle conforms to the base FHIR specification and the resources to the stated profiles in the meta.profile tag."/>
+            <description value="Confirm that the Bundle conforms to the base FHIR specification and its resources conform to the profiles declared in meta.profile."/>
             <direction value="response"/>
             <stopTestOnFail value="false"/>
             <validateProfileId value="Bundle-profile"/>
@@ -985,14 +983,14 @@
          <assert>
             <description value="Confirm that the OID of the zib valueset is not used for the system of a coding element."/>
             <direction value="response"/>
-            <expression value="Bundle.descendants().where($this.is(coding)).where(system.startsWith('urn:oid:2.16.840.1.113883.2.4.3.11.60.40.2')).exists().not()"/>
+            <expression value="Bundle.descendants().where($this.is(Coding)).where(system.startsWith('urn:oid:2.16.840.1.113883.2.4.3.11.60.40.2')).exists().not()"/>
             <stopTestOnFail value="false"/>
             <warningOnly value="false"/>
          </assert>
       </action>
       <action>
          <assert>
-            <description value="Confirm that all CodeableConcept elements contain either a coding.display or a text value if no Coding exists or has an extension (e.g. a nullFlavor or data-absent-reason extension). For more information see https://informatiestandaarden.nictiz.nl/wiki/FHIR:V1.0_FHIR_IG_STU3Use_of_coded_concepts."/>
+            <description value="Confirm that every CodeableConcept contains at least one coding.display, a text value, or an extension (e.g. a nullFlavor or data-absent-reason extension) on the CodeableConcept. For more information see https://informatiestandaarden.nictiz.nl/wiki/FHIR:V1.0_FHIR_IG_STU3Use_of_coded_concepts."/>
             <direction value="response"/>
             <expression value="Bundle.descendants().where($this.is(CodeableConcept)) .all(coding.display.exists() or text.exists() or extension.exists())"/>
             <stopTestOnFail value="false"/>
@@ -1001,7 +999,7 @@
       </action>
       <action>
          <assert>
-            <description value="Confirm that all References have a display value, see https://informatiestandaarden.nictiz.nl/wiki/FHIR:V1.0_FHIR_IG_STU3#Use_of_the_reference_datatype."/>
+            <description value="Confirm that every Reference contains a display value, a data-absent-reason extension, or a nullFlavor extension. For more information see https://informatiestandaarden.nictiz.nl/wiki/FHIR:V1.0_FHIR_IG_STU3#Use_of_the_reference_datatype."/>
             <direction value="response"/>
             <expression value="Bundle.descendants().where($this.is(Reference)).all(display.exists() or extension.where(url = 'http://hl7.org/fhir/StructureDefinition/data-absent-reason').exists() or extension.where(url = 'http://hl7.org/fhir/StructureDefinition/iso21090-nullFlavor').exists())"/>
             <stopTestOnFail value="false"/>
@@ -1019,7 +1017,7 @@
       </action>
       <action>
          <assert>
-            <description value="Confirm that Bundle does not use Burgerservicenummer (BSN) anywhere."/>
+            <description value="Confirm that the Bundle contains no identifier with system http://fhir.nl/fhir/NamingSystem/bsn and a non-empty value without extensions on that value."/>
             <direction value="response"/>
             <expression value="Bundle.descendants().select(identifier.where(system = 'http://fhir.nl/fhir/NamingSystem/bsn').where(value.empty().not() and value.extension.exists().not())).count() = 0"/>
             <stopTestOnFail value="false"/>
@@ -1046,7 +1044,7 @@
       </action>
       <action>
          <assert>
-            <description value="Confirm that Bundle does not use Burgerservicenummer (BSN) in the self link."/>
+            <description value="Confirm that no Bundle link URL contains the BSN NamingSystem URI http://fhir.nl/fhir/NamingSystem/bsn."/>
             <direction value="response"/>
             <expression value="Bundle.link.url.contains('http://fhir.nl/fhir/NamingSystem/bsn') = false"/>
             <stopTestOnFail value="false"/>
@@ -1067,7 +1065,7 @@
       </action>
       <action>
          <assert>
-            <description value="Confirm that the response Bundle contains 0 Encounter resource(s)."/>
+            <description value="Confirm that the response Bundle contains exactly 0 Encounter resource(s)."/>
             <direction value="response"/>
             <expression value="Bundle.entry.where(resource.is(Encounter)).count() = 0"/>
             <stopTestOnFail value="false"/>
@@ -1076,7 +1074,7 @@
       </action>
       <action>
          <assert>
-            <description value="Confirm that the response Bundle contains 0 Practitioner resource(s)."/>
+            <description value="Confirm that the response Bundle contains exactly 0 Practitioner resource(s)."/>
             <direction value="response"/>
             <expression value="Bundle.entry.where(resource.is(Practitioner)).count() = 0"/>
             <stopTestOnFail value="false"/>
@@ -1085,8 +1083,7 @@
       </action>
    </test>
    <test id="6a-ServeObservations">
-      <name value="6a-ServeObservations"/>
-      <description value="Test Server query operation for Observations"/>
+      <description value="Serve Observations and check the response"/>
       <action>
          <operation>
             <type>
@@ -1094,7 +1091,7 @@
                <code value="search"/>
             </type>
             <resource value="Observation"/>
-            <description value="Test XIS server to serve Observation resources."/>
+            <description value="Receive a FHIR search on Observation, including 'context' parameter, and send a response"/>
             <accept value="xml"/>
             <destination value="1"/>
             <encodeRequestUrl value="true"/>
@@ -1141,7 +1138,7 @@
       </action>
       <action>
          <assert>
-            <description value="Confirm that all returned resources contain an Resource.id except when temporary ids are used in the Bundle. The only time that a resource does not have an id is when it is being submitted to the server using a create operation: https://www.hl7.org/fhir/STU3/resource-definitions.html#Resource.id"/>
+            <description value="Confirm that every Bundle entry contains a resource.id or has a fullUrl formatted as a UUID URN or OID URN. For more information see https://www.hl7.org/fhir/STU3/resource-definitions.html#Resource.id"/>
             <direction value="response"/>
             <expression value="Bundle.entry.all( $this.fullUrl.matches('^urn:oid:[0-2](\\.(0|[1-9]\\d*))*$') or $this.fullUrl.matches('^urn:uuid:[A-Fa-f\\d]{8}-[A-Fa-f\\d]{4}-[A-Fa-f\\d]{4}-[A-Fa-f\\d]{4}-[A-Fa-f\\d]{12}$') or $this.resource.id.exists())"/>
             <stopTestOnFail value="false"/>
@@ -1161,7 +1158,7 @@
          <assert>
             <description value="Confirm that the fullUrl does not disagree with the id in the resource, see http://hl7.org/fhir/stu3/bundle-definitions.html#Bundle.entry.fullUrl"/>
             <direction value="response"/>
-            <expression value="Bundle.entry.where(fullUrl.exists() and resource.id.exists()).all($this.fullUrl.endsWith($this.resource.id))"/>
+            <expression value="Bundle.entry.where(fullUrl.exists() and resource.id.exists()).all( fullUrl.matches('^((http|https)://([A-Za-z0-9\\.:%$-]*/)+)?' &amp; '[A-Z][A-Za-z0-9]*/[A-Za-z0-9.-]{1,64}$') implies fullUrl.endsWith('/' &amp; $this.resource.id))"/>
             <stopTestOnFail value="false"/>
             <warningOnly value="false"/>
          </assert>
@@ -1177,7 +1174,7 @@
       </action>
       <action>
          <assert>
-            <description value="Confirm that the returned Bundle conforms to the base FHIR specification and the resources to the stated profiles in the meta.profile tag."/>
+            <description value="Confirm that the Bundle conforms to the base FHIR specification and its resources conform to the profiles declared in meta.profile."/>
             <direction value="response"/>
             <stopTestOnFail value="false"/>
             <validateProfileId value="Bundle-profile"/>
@@ -1197,14 +1194,14 @@
          <assert>
             <description value="Confirm that the OID of the zib valueset is not used for the system of a coding element."/>
             <direction value="response"/>
-            <expression value="Bundle.descendants().where($this.is(coding)).where(system.startsWith('urn:oid:2.16.840.1.113883.2.4.3.11.60.40.2')).exists().not()"/>
+            <expression value="Bundle.descendants().where($this.is(Coding)).where(system.startsWith('urn:oid:2.16.840.1.113883.2.4.3.11.60.40.2')).exists().not()"/>
             <stopTestOnFail value="false"/>
             <warningOnly value="false"/>
          </assert>
       </action>
       <action>
          <assert>
-            <description value="Confirm that all CodeableConcept elements contain either a coding.display or a text value if no Coding exists or has an extension (e.g. a nullFlavor or data-absent-reason extension). For more information see https://informatiestandaarden.nictiz.nl/wiki/FHIR:V1.0_FHIR_IG_STU3Use_of_coded_concepts."/>
+            <description value="Confirm that every CodeableConcept contains at least one coding.display, a text value, or an extension (e.g. a nullFlavor or data-absent-reason extension) on the CodeableConcept. For more information see https://informatiestandaarden.nictiz.nl/wiki/FHIR:V1.0_FHIR_IG_STU3Use_of_coded_concepts."/>
             <direction value="response"/>
             <expression value="Bundle.descendants().where($this.is(CodeableConcept)) .all(coding.display.exists() or text.exists() or extension.exists())"/>
             <stopTestOnFail value="false"/>
@@ -1213,7 +1210,7 @@
       </action>
       <action>
          <assert>
-            <description value="Confirm that all References have a display value, see https://informatiestandaarden.nictiz.nl/wiki/FHIR:V1.0_FHIR_IG_STU3#Use_of_the_reference_datatype."/>
+            <description value="Confirm that every Reference contains a display value, a data-absent-reason extension, or a nullFlavor extension. For more information see https://informatiestandaarden.nictiz.nl/wiki/FHIR:V1.0_FHIR_IG_STU3#Use_of_the_reference_datatype."/>
             <direction value="response"/>
             <expression value="Bundle.descendants().where($this.is(Reference)).all(display.exists() or extension.where(url = 'http://hl7.org/fhir/StructureDefinition/data-absent-reason').exists() or extension.where(url = 'http://hl7.org/fhir/StructureDefinition/iso21090-nullFlavor').exists())"/>
             <stopTestOnFail value="false"/>
@@ -1231,7 +1228,7 @@
       </action>
       <action>
          <assert>
-            <description value="Confirm that Bundle does not use Burgerservicenummer (BSN) anywhere."/>
+            <description value="Confirm that the Bundle contains no identifier with system http://fhir.nl/fhir/NamingSystem/bsn and a non-empty value without extensions on that value."/>
             <direction value="response"/>
             <expression value="Bundle.descendants().select(identifier.where(system = 'http://fhir.nl/fhir/NamingSystem/bsn').where(value.empty().not() and value.extension.exists().not())).count() = 0"/>
             <stopTestOnFail value="false"/>
@@ -1258,7 +1255,7 @@
       </action>
       <action>
          <assert>
-            <description value="Confirm that Bundle does not use Burgerservicenummer (BSN) in the self link."/>
+            <description value="Confirm that no Bundle link URL contains the BSN NamingSystem URI http://fhir.nl/fhir/NamingSystem/bsn."/>
             <direction value="response"/>
             <expression value="Bundle.link.url.contains('http://fhir.nl/fhir/NamingSystem/bsn') = false"/>
             <stopTestOnFail value="false"/>
@@ -1459,8 +1456,7 @@
       </action>
    </test>
    <test id="6b-ServeObservations">
-      <name value="6b-ServeObservations"/>
-      <description value="Test Server query operation for Observations"/>
+      <description value="Serve Observations and check the response"/>
       <action>
          <operation>
             <type>
@@ -1468,7 +1464,7 @@
                <code value="search"/>
             </type>
             <resource value="Observation"/>
-            <description value="Test XIS server to serve Observation resources."/>
+            <description value="Receive a FHIR search on Observation, including 'context:Encounter.episodeofcare' parameter, and send a response"/>
             <accept value="xml"/>
             <destination value="1"/>
             <encodeRequestUrl value="true"/>
@@ -1515,7 +1511,7 @@
       </action>
       <action>
          <assert>
-            <description value="Confirm that all returned resources contain an Resource.id except when temporary ids are used in the Bundle. The only time that a resource does not have an id is when it is being submitted to the server using a create operation: https://www.hl7.org/fhir/STU3/resource-definitions.html#Resource.id"/>
+            <description value="Confirm that every Bundle entry contains a resource.id or has a fullUrl formatted as a UUID URN or OID URN. For more information see https://www.hl7.org/fhir/STU3/resource-definitions.html#Resource.id"/>
             <direction value="response"/>
             <expression value="Bundle.entry.all( $this.fullUrl.matches('^urn:oid:[0-2](\\.(0|[1-9]\\d*))*$') or $this.fullUrl.matches('^urn:uuid:[A-Fa-f\\d]{8}-[A-Fa-f\\d]{4}-[A-Fa-f\\d]{4}-[A-Fa-f\\d]{4}-[A-Fa-f\\d]{12}$') or $this.resource.id.exists())"/>
             <stopTestOnFail value="false"/>
@@ -1535,7 +1531,7 @@
          <assert>
             <description value="Confirm that the fullUrl does not disagree with the id in the resource, see http://hl7.org/fhir/stu3/bundle-definitions.html#Bundle.entry.fullUrl"/>
             <direction value="response"/>
-            <expression value="Bundle.entry.where(fullUrl.exists() and resource.id.exists()).all($this.fullUrl.endsWith($this.resource.id))"/>
+            <expression value="Bundle.entry.where(fullUrl.exists() and resource.id.exists()).all( fullUrl.matches('^((http|https)://([A-Za-z0-9\\.:%$-]*/)+)?' &amp; '[A-Z][A-Za-z0-9]*/[A-Za-z0-9.-]{1,64}$') implies fullUrl.endsWith('/' &amp; $this.resource.id))"/>
             <stopTestOnFail value="false"/>
             <warningOnly value="false"/>
          </assert>
@@ -1551,7 +1547,7 @@
       </action>
       <action>
          <assert>
-            <description value="Confirm that the returned Bundle conforms to the base FHIR specification and the resources to the stated profiles in the meta.profile tag."/>
+            <description value="Confirm that the Bundle conforms to the base FHIR specification and its resources conform to the profiles declared in meta.profile."/>
             <direction value="response"/>
             <stopTestOnFail value="false"/>
             <validateProfileId value="Bundle-profile"/>
@@ -1571,14 +1567,14 @@
          <assert>
             <description value="Confirm that the OID of the zib valueset is not used for the system of a coding element."/>
             <direction value="response"/>
-            <expression value="Bundle.descendants().where($this.is(coding)).where(system.startsWith('urn:oid:2.16.840.1.113883.2.4.3.11.60.40.2')).exists().not()"/>
+            <expression value="Bundle.descendants().where($this.is(Coding)).where(system.startsWith('urn:oid:2.16.840.1.113883.2.4.3.11.60.40.2')).exists().not()"/>
             <stopTestOnFail value="false"/>
             <warningOnly value="false"/>
          </assert>
       </action>
       <action>
          <assert>
-            <description value="Confirm that all CodeableConcept elements contain either a coding.display or a text value if no Coding exists or has an extension (e.g. a nullFlavor or data-absent-reason extension). For more information see https://informatiestandaarden.nictiz.nl/wiki/FHIR:V1.0_FHIR_IG_STU3Use_of_coded_concepts."/>
+            <description value="Confirm that every CodeableConcept contains at least one coding.display, a text value, or an extension (e.g. a nullFlavor or data-absent-reason extension) on the CodeableConcept. For more information see https://informatiestandaarden.nictiz.nl/wiki/FHIR:V1.0_FHIR_IG_STU3Use_of_coded_concepts."/>
             <direction value="response"/>
             <expression value="Bundle.descendants().where($this.is(CodeableConcept)) .all(coding.display.exists() or text.exists() or extension.exists())"/>
             <stopTestOnFail value="false"/>
@@ -1587,7 +1583,7 @@
       </action>
       <action>
          <assert>
-            <description value="Confirm that all References have a display value, see https://informatiestandaarden.nictiz.nl/wiki/FHIR:V1.0_FHIR_IG_STU3#Use_of_the_reference_datatype."/>
+            <description value="Confirm that every Reference contains a display value, a data-absent-reason extension, or a nullFlavor extension. For more information see https://informatiestandaarden.nictiz.nl/wiki/FHIR:V1.0_FHIR_IG_STU3#Use_of_the_reference_datatype."/>
             <direction value="response"/>
             <expression value="Bundle.descendants().where($this.is(Reference)).all(display.exists() or extension.where(url = 'http://hl7.org/fhir/StructureDefinition/data-absent-reason').exists() or extension.where(url = 'http://hl7.org/fhir/StructureDefinition/iso21090-nullFlavor').exists())"/>
             <stopTestOnFail value="false"/>
@@ -1605,7 +1601,7 @@
       </action>
       <action>
          <assert>
-            <description value="Confirm that Bundle does not use Burgerservicenummer (BSN) anywhere."/>
+            <description value="Confirm that the Bundle contains no identifier with system http://fhir.nl/fhir/NamingSystem/bsn and a non-empty value without extensions on that value."/>
             <direction value="response"/>
             <expression value="Bundle.descendants().select(identifier.where(system = 'http://fhir.nl/fhir/NamingSystem/bsn').where(value.empty().not() and value.extension.exists().not())).count() = 0"/>
             <stopTestOnFail value="false"/>
@@ -1632,7 +1628,7 @@
       </action>
       <action>
          <assert>
-            <description value="Confirm that Bundle does not use Burgerservicenummer (BSN) in the self link."/>
+            <description value="Confirm that no Bundle link URL contains the BSN NamingSystem URI http://fhir.nl/fhir/NamingSystem/bsn."/>
             <direction value="response"/>
             <expression value="Bundle.link.url.contains('http://fhir.nl/fhir/NamingSystem/bsn') = false"/>
             <stopTestOnFail value="false"/>
@@ -1653,7 +1649,7 @@
       </action>
       <action>
          <assert>
-            <description value="Confirm that the response Bundle contains 0 Observation resource(s)."/>
+            <description value="Confirm that the response Bundle contains exactly 0 Observation resource(s)."/>
             <direction value="response"/>
             <expression value="Bundle.entry.where(resource.is(Observation)).count() = 0"/>
             <stopTestOnFail value="false"/>
@@ -1662,8 +1658,7 @@
       </action>
    </test>
    <test id="7-ServeProcedures">
-      <name value="7-ServeProcedures"/>
-      <description value="Test Server query operation for (Obstetric) Procedures"/>
+      <description value="Serve (Obstetric) Procedures and check the response"/>
       <action>
          <operation>
             <type>
@@ -1671,7 +1666,7 @@
                <code value="search"/>
             </type>
             <resource value="Procedure"/>
-            <description value="Test XIS server to serve Procedure resources."/>
+            <description value="Receive a FHIR search on Procedure, including 'context' and two '_include' parameters, and send a response"/>
             <accept value="xml"/>
             <destination value="1"/>
             <encodeRequestUrl value="true"/>
@@ -1718,7 +1713,7 @@
       </action>
       <action>
          <assert>
-            <description value="Confirm that all returned resources contain an Resource.id except when temporary ids are used in the Bundle. The only time that a resource does not have an id is when it is being submitted to the server using a create operation: https://www.hl7.org/fhir/STU3/resource-definitions.html#Resource.id"/>
+            <description value="Confirm that every Bundle entry contains a resource.id or has a fullUrl formatted as a UUID URN or OID URN. For more information see https://www.hl7.org/fhir/STU3/resource-definitions.html#Resource.id"/>
             <direction value="response"/>
             <expression value="Bundle.entry.all( $this.fullUrl.matches('^urn:oid:[0-2](\\.(0|[1-9]\\d*))*$') or $this.fullUrl.matches('^urn:uuid:[A-Fa-f\\d]{8}-[A-Fa-f\\d]{4}-[A-Fa-f\\d]{4}-[A-Fa-f\\d]{4}-[A-Fa-f\\d]{12}$') or $this.resource.id.exists())"/>
             <stopTestOnFail value="false"/>
@@ -1738,7 +1733,7 @@
          <assert>
             <description value="Confirm that the fullUrl does not disagree with the id in the resource, see http://hl7.org/fhir/stu3/bundle-definitions.html#Bundle.entry.fullUrl"/>
             <direction value="response"/>
-            <expression value="Bundle.entry.where(fullUrl.exists() and resource.id.exists()).all($this.fullUrl.endsWith($this.resource.id))"/>
+            <expression value="Bundle.entry.where(fullUrl.exists() and resource.id.exists()).all( fullUrl.matches('^((http|https)://([A-Za-z0-9\\.:%$-]*/)+)?' &amp; '[A-Z][A-Za-z0-9]*/[A-Za-z0-9.-]{1,64}$') implies fullUrl.endsWith('/' &amp; $this.resource.id))"/>
             <stopTestOnFail value="false"/>
             <warningOnly value="false"/>
          </assert>
@@ -1754,7 +1749,7 @@
       </action>
       <action>
          <assert>
-            <description value="Confirm that the returned Bundle conforms to the base FHIR specification and the resources to the stated profiles in the meta.profile tag."/>
+            <description value="Confirm that the Bundle conforms to the base FHIR specification and its resources conform to the profiles declared in meta.profile."/>
             <direction value="response"/>
             <stopTestOnFail value="false"/>
             <validateProfileId value="Bundle-profile"/>
@@ -1774,14 +1769,14 @@
          <assert>
             <description value="Confirm that the OID of the zib valueset is not used for the system of a coding element."/>
             <direction value="response"/>
-            <expression value="Bundle.descendants().where($this.is(coding)).where(system.startsWith('urn:oid:2.16.840.1.113883.2.4.3.11.60.40.2')).exists().not()"/>
+            <expression value="Bundle.descendants().where($this.is(Coding)).where(system.startsWith('urn:oid:2.16.840.1.113883.2.4.3.11.60.40.2')).exists().not()"/>
             <stopTestOnFail value="false"/>
             <warningOnly value="false"/>
          </assert>
       </action>
       <action>
          <assert>
-            <description value="Confirm that all CodeableConcept elements contain either a coding.display or a text value if no Coding exists or has an extension (e.g. a nullFlavor or data-absent-reason extension). For more information see https://informatiestandaarden.nictiz.nl/wiki/FHIR:V1.0_FHIR_IG_STU3Use_of_coded_concepts."/>
+            <description value="Confirm that every CodeableConcept contains at least one coding.display, a text value, or an extension (e.g. a nullFlavor or data-absent-reason extension) on the CodeableConcept. For more information see https://informatiestandaarden.nictiz.nl/wiki/FHIR:V1.0_FHIR_IG_STU3Use_of_coded_concepts."/>
             <direction value="response"/>
             <expression value="Bundle.descendants().where($this.is(CodeableConcept)) .all(coding.display.exists() or text.exists() or extension.exists())"/>
             <stopTestOnFail value="false"/>
@@ -1790,7 +1785,7 @@
       </action>
       <action>
          <assert>
-            <description value="Confirm that all References have a display value, see https://informatiestandaarden.nictiz.nl/wiki/FHIR:V1.0_FHIR_IG_STU3#Use_of_the_reference_datatype."/>
+            <description value="Confirm that every Reference contains a display value, a data-absent-reason extension, or a nullFlavor extension. For more information see https://informatiestandaarden.nictiz.nl/wiki/FHIR:V1.0_FHIR_IG_STU3#Use_of_the_reference_datatype."/>
             <direction value="response"/>
             <expression value="Bundle.descendants().where($this.is(Reference)).all(display.exists() or extension.where(url = 'http://hl7.org/fhir/StructureDefinition/data-absent-reason').exists() or extension.where(url = 'http://hl7.org/fhir/StructureDefinition/iso21090-nullFlavor').exists())"/>
             <stopTestOnFail value="false"/>
@@ -1808,7 +1803,7 @@
       </action>
       <action>
          <assert>
-            <description value="Confirm that Bundle does not use Burgerservicenummer (BSN) anywhere."/>
+            <description value="Confirm that the Bundle contains no identifier with system http://fhir.nl/fhir/NamingSystem/bsn and a non-empty value without extensions on that value."/>
             <direction value="response"/>
             <expression value="Bundle.descendants().select(identifier.where(system = 'http://fhir.nl/fhir/NamingSystem/bsn').where(value.empty().not() and value.extension.exists().not())).count() = 0"/>
             <stopTestOnFail value="false"/>
@@ -1835,7 +1830,7 @@
       </action>
       <action>
          <assert>
-            <description value="Confirm that Bundle does not use Burgerservicenummer (BSN) in the self link."/>
+            <description value="Confirm that no Bundle link URL contains the BSN NamingSystem URI http://fhir.nl/fhir/NamingSystem/bsn."/>
             <direction value="response"/>
             <expression value="Bundle.link.url.contains('http://fhir.nl/fhir/NamingSystem/bsn') = false"/>
             <stopTestOnFail value="false"/>
@@ -1856,7 +1851,7 @@
       </action>
       <action>
          <assert>
-            <description value="Confirm that the response Bundle contains 1 Procedure resource(s)."/>
+            <description value="Confirm that the response Bundle contains exactly 1 Procedure resource(s)."/>
             <direction value="response"/>
             <expression value="Bundle.entry.where(resource.is(Procedure)).count() = 1"/>
             <stopTestOnFail value="false"/>
@@ -1865,7 +1860,7 @@
       </action>
       <action>
          <assert>
-            <description value="Confirm that the response Bundle contains 1 Practitioner resource(s)."/>
+            <description value="Confirm that the response Bundle contains exactly 1 Practitioner resource(s)."/>
             <direction value="response"/>
             <expression value="Bundle.entry.where(resource.is(Practitioner)).count() = 1"/>
             <stopTestOnFail value="false"/>
@@ -1874,7 +1869,7 @@
       </action>
       <action>
          <assert>
-            <description value="Confirm that the response Bundle contains 0 ProcedureRequest resource(s)."/>
+            <description value="Confirm that the response Bundle contains exactly 0 ProcedureRequest resource(s)."/>
             <direction value="response"/>
             <expression value="Bundle.entry.where(resource.is(ProcedureRequest)).count() = 0"/>
             <stopTestOnFail value="false"/>
@@ -1893,8 +1888,7 @@
       </action>
    </test>
    <test id="8-ServeDiagnosticReport">
-      <name value="8-ServeDiagnosticReport"/>
-      <description value="Test Server query operation for DiagnosticReport"/>
+      <description value="Serve DiagnosticReport and check the response"/>
       <action>
          <operation>
             <type>
@@ -1902,7 +1896,7 @@
                <code value="search"/>
             </type>
             <resource value="DiagnosticReport"/>
-            <description value="Test XIS server to serve DiagnosticReport resources."/>
+            <description value="Receive a FHIR search on DiagnosticReport, including 'context' parameter, and send a response"/>
             <accept value="xml"/>
             <destination value="1"/>
             <encodeRequestUrl value="true"/>
@@ -1949,7 +1943,7 @@
       </action>
       <action>
          <assert>
-            <description value="Confirm that all returned resources contain an Resource.id except when temporary ids are used in the Bundle. The only time that a resource does not have an id is when it is being submitted to the server using a create operation: https://www.hl7.org/fhir/STU3/resource-definitions.html#Resource.id"/>
+            <description value="Confirm that every Bundle entry contains a resource.id or has a fullUrl formatted as a UUID URN or OID URN. For more information see https://www.hl7.org/fhir/STU3/resource-definitions.html#Resource.id"/>
             <direction value="response"/>
             <expression value="Bundle.entry.all( $this.fullUrl.matches('^urn:oid:[0-2](\\.(0|[1-9]\\d*))*$') or $this.fullUrl.matches('^urn:uuid:[A-Fa-f\\d]{8}-[A-Fa-f\\d]{4}-[A-Fa-f\\d]{4}-[A-Fa-f\\d]{4}-[A-Fa-f\\d]{12}$') or $this.resource.id.exists())"/>
             <stopTestOnFail value="false"/>
@@ -1969,7 +1963,7 @@
          <assert>
             <description value="Confirm that the fullUrl does not disagree with the id in the resource, see http://hl7.org/fhir/stu3/bundle-definitions.html#Bundle.entry.fullUrl"/>
             <direction value="response"/>
-            <expression value="Bundle.entry.where(fullUrl.exists() and resource.id.exists()).all($this.fullUrl.endsWith($this.resource.id))"/>
+            <expression value="Bundle.entry.where(fullUrl.exists() and resource.id.exists()).all( fullUrl.matches('^((http|https)://([A-Za-z0-9\\.:%$-]*/)+)?' &amp; '[A-Z][A-Za-z0-9]*/[A-Za-z0-9.-]{1,64}$') implies fullUrl.endsWith('/' &amp; $this.resource.id))"/>
             <stopTestOnFail value="false"/>
             <warningOnly value="false"/>
          </assert>
@@ -1985,7 +1979,7 @@
       </action>
       <action>
          <assert>
-            <description value="Confirm that the returned Bundle conforms to the base FHIR specification and the resources to the stated profiles in the meta.profile tag."/>
+            <description value="Confirm that the Bundle conforms to the base FHIR specification and its resources conform to the profiles declared in meta.profile."/>
             <direction value="response"/>
             <stopTestOnFail value="false"/>
             <validateProfileId value="Bundle-profile"/>
@@ -2005,14 +1999,14 @@
          <assert>
             <description value="Confirm that the OID of the zib valueset is not used for the system of a coding element."/>
             <direction value="response"/>
-            <expression value="Bundle.descendants().where($this.is(coding)).where(system.startsWith('urn:oid:2.16.840.1.113883.2.4.3.11.60.40.2')).exists().not()"/>
+            <expression value="Bundle.descendants().where($this.is(Coding)).where(system.startsWith('urn:oid:2.16.840.1.113883.2.4.3.11.60.40.2')).exists().not()"/>
             <stopTestOnFail value="false"/>
             <warningOnly value="false"/>
          </assert>
       </action>
       <action>
          <assert>
-            <description value="Confirm that all CodeableConcept elements contain either a coding.display or a text value if no Coding exists or has an extension (e.g. a nullFlavor or data-absent-reason extension). For more information see https://informatiestandaarden.nictiz.nl/wiki/FHIR:V1.0_FHIR_IG_STU3Use_of_coded_concepts."/>
+            <description value="Confirm that every CodeableConcept contains at least one coding.display, a text value, or an extension (e.g. a nullFlavor or data-absent-reason extension) on the CodeableConcept. For more information see https://informatiestandaarden.nictiz.nl/wiki/FHIR:V1.0_FHIR_IG_STU3Use_of_coded_concepts."/>
             <direction value="response"/>
             <expression value="Bundle.descendants().where($this.is(CodeableConcept)) .all(coding.display.exists() or text.exists() or extension.exists())"/>
             <stopTestOnFail value="false"/>
@@ -2021,7 +2015,7 @@
       </action>
       <action>
          <assert>
-            <description value="Confirm that all References have a display value, see https://informatiestandaarden.nictiz.nl/wiki/FHIR:V1.0_FHIR_IG_STU3#Use_of_the_reference_datatype."/>
+            <description value="Confirm that every Reference contains a display value, a data-absent-reason extension, or a nullFlavor extension. For more information see https://informatiestandaarden.nictiz.nl/wiki/FHIR:V1.0_FHIR_IG_STU3#Use_of_the_reference_datatype."/>
             <direction value="response"/>
             <expression value="Bundle.descendants().where($this.is(Reference)).all(display.exists() or extension.where(url = 'http://hl7.org/fhir/StructureDefinition/data-absent-reason').exists() or extension.where(url = 'http://hl7.org/fhir/StructureDefinition/iso21090-nullFlavor').exists())"/>
             <stopTestOnFail value="false"/>
@@ -2039,7 +2033,7 @@
       </action>
       <action>
          <assert>
-            <description value="Confirm that Bundle does not use Burgerservicenummer (BSN) anywhere."/>
+            <description value="Confirm that the Bundle contains no identifier with system http://fhir.nl/fhir/NamingSystem/bsn and a non-empty value without extensions on that value."/>
             <direction value="response"/>
             <expression value="Bundle.descendants().select(identifier.where(system = 'http://fhir.nl/fhir/NamingSystem/bsn').where(value.empty().not() and value.extension.exists().not())).count() = 0"/>
             <stopTestOnFail value="false"/>
@@ -2066,7 +2060,7 @@
       </action>
       <action>
          <assert>
-            <description value="Confirm that Bundle does not use Burgerservicenummer (BSN) in the self link."/>
+            <description value="Confirm that no Bundle link URL contains the BSN NamingSystem URI http://fhir.nl/fhir/NamingSystem/bsn."/>
             <direction value="response"/>
             <expression value="Bundle.link.url.contains('http://fhir.nl/fhir/NamingSystem/bsn') = false"/>
             <stopTestOnFail value="false"/>
@@ -2087,7 +2081,7 @@
       </action>
       <action>
          <assert>
-            <description value="Confirm that the response Bundle contains 1 DiagnosticReport resource(s)."/>
+            <description value="Confirm that the response Bundle contains exactly 1 DiagnosticReport resource(s)."/>
             <direction value="response"/>
             <expression value="Bundle.entry.where(resource.is(DiagnosticReport)).count() = 1"/>
             <stopTestOnFail value="false"/>
@@ -2096,8 +2090,7 @@
       </action>
    </test>
    <test id="9-ServeReferralRequest">
-      <name value="9-ServeReferralRequest"/>
-      <description value="Test Server query operation for ReferralRequest"/>
+      <description value="Serve ReferralRequest and check the response"/>
       <action>
          <operation>
             <type>
@@ -2105,7 +2098,7 @@
                <code value="search"/>
             </type>
             <resource value="ReferralRequest"/>
-            <description value="Test XIS server to serve ReferralRequest resources."/>
+            <description value="Receive a FHIR search on ReferralRequest, including 'context' parameter, and send a response"/>
             <accept value="xml"/>
             <destination value="1"/>
             <encodeRequestUrl value="true"/>
@@ -2152,7 +2145,7 @@
       </action>
       <action>
          <assert>
-            <description value="Confirm that all returned resources contain an Resource.id except when temporary ids are used in the Bundle. The only time that a resource does not have an id is when it is being submitted to the server using a create operation: https://www.hl7.org/fhir/STU3/resource-definitions.html#Resource.id"/>
+            <description value="Confirm that every Bundle entry contains a resource.id or has a fullUrl formatted as a UUID URN or OID URN. For more information see https://www.hl7.org/fhir/STU3/resource-definitions.html#Resource.id"/>
             <direction value="response"/>
             <expression value="Bundle.entry.all( $this.fullUrl.matches('^urn:oid:[0-2](\\.(0|[1-9]\\d*))*$') or $this.fullUrl.matches('^urn:uuid:[A-Fa-f\\d]{8}-[A-Fa-f\\d]{4}-[A-Fa-f\\d]{4}-[A-Fa-f\\d]{4}-[A-Fa-f\\d]{12}$') or $this.resource.id.exists())"/>
             <stopTestOnFail value="false"/>
@@ -2172,7 +2165,7 @@
          <assert>
             <description value="Confirm that the fullUrl does not disagree with the id in the resource, see http://hl7.org/fhir/stu3/bundle-definitions.html#Bundle.entry.fullUrl"/>
             <direction value="response"/>
-            <expression value="Bundle.entry.where(fullUrl.exists() and resource.id.exists()).all($this.fullUrl.endsWith($this.resource.id))"/>
+            <expression value="Bundle.entry.where(fullUrl.exists() and resource.id.exists()).all( fullUrl.matches('^((http|https)://([A-Za-z0-9\\.:%$-]*/)+)?' &amp; '[A-Z][A-Za-z0-9]*/[A-Za-z0-9.-]{1,64}$') implies fullUrl.endsWith('/' &amp; $this.resource.id))"/>
             <stopTestOnFail value="false"/>
             <warningOnly value="false"/>
          </assert>
@@ -2188,7 +2181,7 @@
       </action>
       <action>
          <assert>
-            <description value="Confirm that the returned Bundle conforms to the base FHIR specification and the resources to the stated profiles in the meta.profile tag."/>
+            <description value="Confirm that the Bundle conforms to the base FHIR specification and its resources conform to the profiles declared in meta.profile."/>
             <direction value="response"/>
             <stopTestOnFail value="false"/>
             <validateProfileId value="Bundle-profile"/>
@@ -2208,14 +2201,14 @@
          <assert>
             <description value="Confirm that the OID of the zib valueset is not used for the system of a coding element."/>
             <direction value="response"/>
-            <expression value="Bundle.descendants().where($this.is(coding)).where(system.startsWith('urn:oid:2.16.840.1.113883.2.4.3.11.60.40.2')).exists().not()"/>
+            <expression value="Bundle.descendants().where($this.is(Coding)).where(system.startsWith('urn:oid:2.16.840.1.113883.2.4.3.11.60.40.2')).exists().not()"/>
             <stopTestOnFail value="false"/>
             <warningOnly value="false"/>
          </assert>
       </action>
       <action>
          <assert>
-            <description value="Confirm that all CodeableConcept elements contain either a coding.display or a text value if no Coding exists or has an extension (e.g. a nullFlavor or data-absent-reason extension). For more information see https://informatiestandaarden.nictiz.nl/wiki/FHIR:V1.0_FHIR_IG_STU3Use_of_coded_concepts."/>
+            <description value="Confirm that every CodeableConcept contains at least one coding.display, a text value, or an extension (e.g. a nullFlavor or data-absent-reason extension) on the CodeableConcept. For more information see https://informatiestandaarden.nictiz.nl/wiki/FHIR:V1.0_FHIR_IG_STU3Use_of_coded_concepts."/>
             <direction value="response"/>
             <expression value="Bundle.descendants().where($this.is(CodeableConcept)) .all(coding.display.exists() or text.exists() or extension.exists())"/>
             <stopTestOnFail value="false"/>
@@ -2224,7 +2217,7 @@
       </action>
       <action>
          <assert>
-            <description value="Confirm that all References have a display value, see https://informatiestandaarden.nictiz.nl/wiki/FHIR:V1.0_FHIR_IG_STU3#Use_of_the_reference_datatype."/>
+            <description value="Confirm that every Reference contains a display value, a data-absent-reason extension, or a nullFlavor extension. For more information see https://informatiestandaarden.nictiz.nl/wiki/FHIR:V1.0_FHIR_IG_STU3#Use_of_the_reference_datatype."/>
             <direction value="response"/>
             <expression value="Bundle.descendants().where($this.is(Reference)).all(display.exists() or extension.where(url = 'http://hl7.org/fhir/StructureDefinition/data-absent-reason').exists() or extension.where(url = 'http://hl7.org/fhir/StructureDefinition/iso21090-nullFlavor').exists())"/>
             <stopTestOnFail value="false"/>
@@ -2242,7 +2235,7 @@
       </action>
       <action>
          <assert>
-            <description value="Confirm that Bundle does not use Burgerservicenummer (BSN) anywhere."/>
+            <description value="Confirm that the Bundle contains no identifier with system http://fhir.nl/fhir/NamingSystem/bsn and a non-empty value without extensions on that value."/>
             <direction value="response"/>
             <expression value="Bundle.descendants().select(identifier.where(system = 'http://fhir.nl/fhir/NamingSystem/bsn').where(value.empty().not() and value.extension.exists().not())).count() = 0"/>
             <stopTestOnFail value="false"/>
@@ -2269,7 +2262,7 @@
       </action>
       <action>
          <assert>
-            <description value="Confirm that Bundle does not use Burgerservicenummer (BSN) in the self link."/>
+            <description value="Confirm that no Bundle link URL contains the BSN NamingSystem URI http://fhir.nl/fhir/NamingSystem/bsn."/>
             <direction value="response"/>
             <expression value="Bundle.link.url.contains('http://fhir.nl/fhir/NamingSystem/bsn') = false"/>
             <stopTestOnFail value="false"/>
@@ -2290,7 +2283,7 @@
       </action>
       <action>
          <assert>
-            <description value="Confirm that the response Bundle contains 1 ReferralRequest resource(s)."/>
+            <description value="Confirm that the response Bundle contains exactly 1 ReferralRequest resource(s)."/>
             <direction value="response"/>
             <expression value="Bundle.entry.where(resource.is(ReferralRequest)).count() = 1"/>
             <stopTestOnFail value="false"/>
