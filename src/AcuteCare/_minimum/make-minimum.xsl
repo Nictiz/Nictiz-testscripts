@@ -5,9 +5,13 @@
 
     Input:
     - the source document: the scenario's transaction Bundle (src/AcuteCare/Test/_reference/bundles)
-    - $ada: the scenario's ADA instance (the functional test data)
+    - $ada: the scenario's ADA instance (the functional test data). Optional: without it, the
+      strictness of a value follows its FHIR datatype only (see below)
     - $package: folder of the nictiz.nl.az FHIR package, for the obligations of the sender
     - $conceptmaps: folder of the zib package, for the ConceptMaps from zib codes to FHIR codes
+      (only used with $ada)
+    - $core: folder of the hl7.fhir.r4.core package, for the datatype of an element (only used
+      without $ada)
 
     Rules, per resource in the Bundle:
     - Which elements: an element is kept when the profile of the use case puts a sender obligation
@@ -24,6 +28,10 @@
         equivalent to an ADA code (matched on the code only). Otherwise a value must be present, if the element carries the obligation itself
         or its value occurs in the ADA instance (free text). Other values, added in the conversion
         to FHIR, are not checked.
+      - other primitives without $ada, as the content assert rules of the NTS tooling do per
+        datatype: code, boolean, integer and decimal exact; uri in Meta or Quantity exact;
+        canonical not checked; anything else a value must be present. Every value in the Bundle
+        then counts as test data.
       - an extension is kept when its value is kept
       - an obligated element whose content is not checked must still be present
     - Repeated elements that end up identical are kept once.
@@ -50,11 +58,13 @@
     <!-- Scenario id, e.g. az-ave-tst-1-minimaal -->
     <xsl:param name="scenario" as="xs:string" required="yes"/>
     <!-- URI of the ADA instance -->
-    <xsl:param name="ada" as="xs:string" required="yes"/>
+    <xsl:param name="ada" as="xs:string" select="''"/>
     <!-- URI of the folder holding the FHIR package files (the 'package' folder) -->
     <xsl:param name="package" as="xs:string" required="yes"/>
     <!-- URI of the folder holding the package with the ConceptMaps from zib codes to FHIR codes -->
-    <xsl:param name="conceptmaps" as="xs:string" required="yes"/>
+    <xsl:param name="conceptmaps" as="xs:string" select="''"/>
+    <!-- URI of the folder of the hl7.fhir.r4.core package; needed without $ada -->
+    <xsl:param name="core" as="xs:string" select="''"/>
     <!-- URI of the folder for the minimum fixtures -->
     <xsl:param name="out" as="xs:string" required="yes"/>
     <!-- URI of the components folder -->
@@ -70,8 +80,9 @@
 
     <!-- ADA values that are checked exactly: codes, identifiers and dates, and the FHIR codes that
          the ConceptMaps of the zib package give as equal or equivalent to an ADA code -->
-    <xsl:variable name="ada.doc" select="doc($ada)"/>
-    <xsl:variable name="maps" select="uri-collection($conceptmaps || '?select=ConceptMap-*.json')!json-doc(.)"/>
+    <xsl:variable name="with.ada" select="$ada != ''"/>
+    <xsl:variable name="ada.doc" select="if ($with.ada) then doc($ada) else ()"/>
+    <xsl:variable name="maps" select="if ($with.ada) then uri-collection($conceptmaps || '?select=ConceptMap-*.json')!json-doc(.) else ()"/>
     <xsl:variable name="ada.exact" as="map(xs:string, xs:string)">
         <xsl:map>
             <xsl:for-each-group select="$ada.doc//*[@value][@root or @datatype = ('datetime', 'date', 'boolean')][not(@code)]/@value | $ada.doc//@code" group-by="string(.)">
@@ -163,8 +174,69 @@
             else if ($name = 'reference') then 'value'
             else if ($name = 'system' and $parent/f:value) then (if (m:is-exact($parent/f:value/@value)) then 'exact' else 'value')
             else if (m:is-exact($e/@value)) then 'exact'
+            else if (not($with.ada)) then m:type-rule($e)
             else if ($obligated or $e/@value = $ada.values) then 'value'
             else 'none'"/>
+    </xsl:function>
+
+    <!-- How the value of a primitive is checked without an ADA instance: by its datatype, as the
+         content assert rules of the NTS tooling do -->
+    <xsl:function name="m:type-rule" as="xs:string">
+        <xsl:param name="e" as="element()"/>
+        <xsl:variable name="type" select="m:context($e)?type"/>
+        <xsl:variable name="parent.type" select="m:context($e/..)?type"/>
+        <xsl:sequence select="
+            if ($type = ('code', 'boolean', 'integer', 'decimal')) then 'exact'
+            else if ($type = ('uri', 'canonical') and $parent.type = ('Meta', 'Quantity')) then 'exact'
+            else if ($type = 'canonical') then 'none'
+            else 'value'"/>
+    </xsl:function>
+
+    <!-- Snapshot elements of a StructureDefinition in the core package -->
+    <xsl:function name="m:core" as="map(*)*">
+        <xsl:param name="type" as="xs:string"/>
+        <xsl:variable name="href" select="$core || '/StructureDefinition-' || $type || '.json'"/>
+        <xsl:sequence select="if ($type != '' and unparsed-text-available($href)) then array:flatten(json-doc($href)?snapshot?element) else ()"/>
+    </xsl:function>
+
+    <!-- Datatype of an element, with the core StructureDefinition and path that describe its
+         children: map { 'type', 'sd', 'path' } -->
+    <xsl:function name="m:context" as="map(*)">
+        <xsl:param name="e" as="element()"/>
+        <xsl:variable name="name" select="local-name($e)"/>
+        <xsl:choose>
+            <xsl:when test="empty($e/parent::*) or $e/parent::f:resource">
+                <xsl:sequence select="map { 'type': $name, 'sd': $name, 'path': $name }"/>
+            </xsl:when>
+            <xsl:when test="$name = ('extension', 'modifierExtension')">
+                <xsl:sequence select="map { 'type': 'Extension', 'sd': 'Extension', 'path': 'Extension' }"/>
+            </xsl:when>
+            <xsl:otherwise>
+                <xsl:variable name="parent" select="m:context($e/..)"/>
+                <xsl:variable name="elements" select="m:core($parent?sd)"/>
+                <xsl:variable name="id" select="$parent?path || '.' || $name"/>
+                <xsl:variable name="def" select="$elements[?id = $id]"/>
+                <xsl:variable name="choice" select="if (exists($def)) then () else $elements[ends-with(?id, '[x]')][starts-with($id, substring-before(?id, '[x]'))][1]"/>
+                <xsl:choose>
+                    <xsl:when test="exists($def?contentReference)">
+                        <xsl:sequence select="map { 'type': 'BackboneElement', 'sd': $parent?sd, 'path': substring-after($def?contentReference, '#') }"/>
+                    </xsl:when>
+                    <xsl:when test="exists($def)">
+                        <xsl:variable name="type" select="string(array:flatten($def?type)[1]?code)"/>
+                        <xsl:sequence select="if ($type = ('BackboneElement', 'Element')) then map { 'type': $type, 'sd': $parent?sd, 'path': $id } else map { 'type': $type, 'sd': $type, 'path': $type }"/>
+                    </xsl:when>
+                    <xsl:when test="exists($choice)">
+                        <xsl:variable name="suffix" select="lower-case(substring-after($id, substring-before($choice?id, '[x]')))"/>
+                        <xsl:variable name="type" select="string(array:flatten($choice?type)?code[lower-case(.) = $suffix][1])"/>
+                        <xsl:sequence select="map { 'type': $type, 'sd': $type, 'path': $type }"/>
+                    </xsl:when>
+                    <xsl:otherwise>
+                        <xsl:message select="'No datatype found for ' || $id"/>
+                        <xsl:sequence select="map { 'type': '', 'sd': '', 'path': '' }"/>
+                    </xsl:otherwise>
+                </xsl:choose>
+            </xsl:otherwise>
+        </xsl:choose>
     </xsl:function>
 
     <!-- Rules for an element whose whole content is checked. $obligated is true for the element that
@@ -291,7 +363,7 @@
         <xsl:for-each select="$fixtures">
             <xsl:variable name="r" select="."/>
             <xsl:result-document href="{$out}/{$r?name}.xml">
-                <xsl:comment> Generated by make-minimum.xsl from bundle-{$scenario}.xml, ADA instance {$scenario}.xml and the obligations in {$r?profile}. Do not edit; run make-minimum.sh. </xsl:comment>
+                <xsl:comment select="' Generated by make-minimum.xsl from bundle-' || $scenario || '.xml, ' || (if ($with.ada) then 'ADA instance ' || $scenario || '.xml' else 'without ADA instance') || ' and the obligations in ' || $r?profile || '. Do not edit; run make-minimum.sh. '"/>
                 <xsl:element name="{$r?type}" namespace="http://hl7.org/fhir">
                     <xsl:sequence select="$r?children"/>
                 </xsl:element>
@@ -299,7 +371,7 @@
         </xsl:for-each>
 
         <xsl:result-document href="{$components}/assert.minimum.{$scenario}.xml">
-            <xsl:comment> Generated by make-minimum.xsl for {$scenario}. Do not edit; run make-minimum.sh. </xsl:comment>
+            <xsl:comment select="' Generated by make-minimum.xsl for ' || $scenario || '. Do not edit; run make-minimum.sh. '"/>
             <nts:component xmlns="http://hl7.org/fhir">
                 <xsl:for-each select="$fixtures">
                     <xsl:variable name="r" select="."/>
@@ -317,7 +389,7 @@
         </xsl:result-document>
 
         <xsl:result-document href="{$components}/fixtures.minimum.{$scenario}.xml">
-            <xsl:comment> Generated by make-minimum.xsl for {$scenario}. Do not edit; run make-minimum.sh. </xsl:comment>
+            <xsl:comment select="' Generated by make-minimum.xsl for ' || $scenario || '. Do not edit; run make-minimum.sh. '"/>
             <nts:component>
                 <xsl:for-each select="$fixtures">
                     <nts:fixture id="{?id}" href="{$href.base}/{?name}.xml"/>
@@ -330,17 +402,18 @@
         </xsl:result-document>
     </xsl:template>
 
-    <!-- FHIRPath that selects exactly one resource of the fixture's type from the Bundle -->
+    <!-- FHIRPath that selects exactly one resource of the fixture's type from the Bundle, by the
+         first identifier of the resource when the type occurs more than once -->
     <xsl:function name="m:selector" as="xs:string">
         <xsl:param name="r" as="map(*)"/>
         <xsl:variable name="base" select="'Bundle.entry.resource.where($this is ' || $r?type || ')'"/>
-        <xsl:variable name="id" select="($r?children/self::f:identifier[f:value/@value])[1]"/>
+        <xsl:variable name="id" select="($r?resource/f:identifier[f:system/@value][f:value/@value])[1]"/>
         <xsl:sequence select="if ($r?unique or empty($id)) then $base else $base || '.where(identifier.where(system = ''' || $id/f:system/@value || ''' and value = ''' || $id/f:value/@value || ''').exists())'"/>
     </xsl:function>
 
     <xsl:function name="m:selector-text" as="xs:string">
         <xsl:param name="r" as="map(*)"/>
-        <xsl:variable name="id" select="($r?children/self::f:identifier[f:value/@value])[1]"/>
+        <xsl:variable name="id" select="($r?resource/f:identifier[f:system/@value][f:value/@value])[1]"/>
         <xsl:sequence select="'with identifier ' || $id/f:value/@value"/>
     </xsl:function>
 
@@ -357,11 +430,13 @@
                 <xsl:variable name="missing" select="map:keys($r?obligations)[contains($r?obligations(.), 'SHALL:populate') and not(contains($r?obligations(.), 'if-known'))][not(m:present($r?resource, .))]"/>
                 <xsl:sequence select="'| ' || $r?name || ' | ' || (if (exists($r?children)) then $r?name || '.xml' else 'none') || ' | ' || string-join($unchecked, ', ') || ' | ' || string-join(sort($missing), ', ') || ' |'"/>
             </xsl:for-each>
+            <xsl:if test="$with.ada">
             <xsl:sequence select="'', '## Test data that no fixture checks exactly', '', 'Codes, identifiers and dates from the ADA instance that do not occur as an exact value in any fixture.', '', '| Value | ADA element |', '| --- | --- |'"/>
             <xsl:variable name="translated" select="$exact.used[map:contains($ada.exact, .)]!$ada.exact(.)[contains(., 'via ConceptMap')]!replace(., '^.*\((.*), via ConceptMap\)$', '$1')"/>
             <xsl:for-each select="sort(map:keys($ada.exact))[not(. = ($exact.used, $translated))][. != 'T']">
                 <xsl:sequence select="'| ' || . || ' | ' || $ada.exact(.) || ' |'"/>
             </xsl:for-each>
+            </xsl:if>
         </xsl:variable>
         <xsl:sequence select="string-join($lines, '&#10;') || '&#10;'"/>
     </xsl:function>

@@ -12,6 +12,14 @@ src/AcuteCare/_minimum/make-minimum.sh
 
 Then build `src/AcuteCare/Test` as usual. The script needs Saxon from `lib/`, which a build downloads, and the packages `nictiz.nl.az` 1.0.0-beta.1 and `nictiz.fhir.nl.r4.zib2020` 0.12.0-beta.4, which the script downloads when they are not in the local FHIR package cache.
 
+Without the ADA instances:
+
+```sh
+src/AcuteCare/_minimum/make-minimum.sh --without-ada
+```
+
+The Bundle is then the only test data, and how strictly a value is checked follows its FHIR datatype. This works for any FHIR fixture, whether or not it was made from an ADA instance. It needs the package `hl7.fhir.r4.core` 4.0.1 instead of the zib package. The committed fixtures are made with the ADA instances.
+
 Run it again when the test data, the Bundles or the profiles change.
 
 ## Input
@@ -19,9 +27,10 @@ Run it again when the test data, the Bundles or the profiles change.
 | Input | Location |
 | --- | --- |
 | Transaction Bundle per scenario | `src/AcuteCare/Test/_reference/bundles/bundle-[scenario].xml` |
-| ADA instance per scenario, the functional test data | `ada/[scenario].xml`, copied from [ART-DECOR](https://decor.nictiz.nl/art-decor/ada-data/db/hg-1.0.0/data/) |
+| ADA instance per scenario, the functional test data (not with `--without-ada`) | `ada/[scenario].xml`, copied from [ART-DECOR](https://decor.nictiz.nl/art-decor/ada-data/db/hg-1.0.0/data/) |
 | Sender obligations | the profiles `hg-*-AmbulanceHAP` in the package `nictiz.nl.az` |
-| Translation of zib codes to FHIR codes | the ConceptMaps in the package `nictiz.fhir.nl.r4.zib2020`, a dependency of `nictiz.nl.az` |
+| Translation of zib codes to FHIR codes (not with `--without-ada`) | the ConceptMaps in the package `nictiz.fhir.nl.r4.zib2020`, a dependency of `nictiz.nl.az` |
+| Datatype of an element (only with `--without-ada`) | the StructureDefinitions in the package `hl7.fhir.r4.core` |
 
 ## Output
 
@@ -57,9 +66,20 @@ How strictly a value is checked follows the content assert rules of the NTS tool
 
 A ConceptMap is matched on the ADA code only, not on its code system.
 
+With `--without-ada`, the rows on the ADA instance and the ConceptMaps are replaced by rules per datatype, as the content assert rules of the NTS tooling have them. They apply to every value in a checked element, also values added in the conversion to FHIR.
+
+| Datatype | Check |
+| --- | --- |
+| `code`, `boolean`, `integer`, `decimal` | exact |
+| `uri` or `canonical` in `Meta` or `Quantity` | exact |
+| other `canonical` | not checked |
+| any other datatype, such as `string`, `dateTime` and `uri` | a value is present |
+
+`Identifier.system` and `Identifier.value` are then checked for a value only.
+
 An obligated element of which no content is checked must still be present. Repeated elements that end up identical are checked once. For example, the 31 treatment sections of the maximal scenario become one required treatment section.
 
-A resource type that occurs more than once in the Bundle, such as Organization, is selected by its first exactly checked identifier.
+A resource type that occurs more than once in the Bundle, such as Organization, is selected by the first identifier of the resource in the Bundle.
 
 ## What this adds to profile validation
 
