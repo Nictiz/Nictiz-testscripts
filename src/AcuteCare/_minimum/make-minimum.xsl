@@ -7,6 +7,7 @@
     - the source document: the scenario's transaction Bundle (src/AcuteCare/Test/_reference/bundles)
     - $ada: the scenario's ADA instance (the functional test data)
     - $package: folder of the nictiz.nl.az FHIR package, for the obligations of the sender
+    - $conceptmaps: folder of the zib package, for the ConceptMaps from zib codes to FHIR codes
 
     Rules, per resource in the Bundle:
     - Which elements: an element is kept when the profile of the use case puts a sender obligation
@@ -19,7 +20,8 @@
       - Narrative: must be present
       - Identifier.system: exact when Identifier.value is exact
       - other primitives: exact when the value comes from the ADA instance as a code, an identifier
-        or a date. Otherwise a value must be present, if the element carries the obligation itself
+        or a date, or is the FHIR code that a ConceptMap of the zib package gives as equal or
+        equivalent to an ADA code (matched on the code only). Otherwise a value must be present, if the element carries the obligation itself
         or its value occurs in the ADA instance (free text). Other values, added in the conversion
         to FHIR, are not checked.
       - an extension is kept when its value is kept
@@ -51,6 +53,8 @@
     <xsl:param name="ada" as="xs:string" required="yes"/>
     <!-- URI of the folder holding the FHIR package files (the 'package' folder) -->
     <xsl:param name="package" as="xs:string" required="yes"/>
+    <!-- URI of the folder holding the package with the ConceptMaps from zib codes to FHIR codes -->
+    <xsl:param name="conceptmaps" as="xs:string" required="yes"/>
     <!-- URI of the folder for the minimum fixtures -->
     <xsl:param name="out" as="xs:string" required="yes"/>
     <!-- URI of the components folder -->
@@ -64,12 +68,21 @@
     <xsl:variable name="obligation.url" select="'http://hl7.org/fhir/StructureDefinition/obligation'"/>
     <xsl:variable name="sender.actor" select="'http://ig.nictiz.nl/az/ActorDefinition/hg-ActorSender-AmbulanceHAP'"/>
 
-    <!-- ADA values that are checked exactly: codes, identifiers and dates -->
+    <!-- ADA values that are checked exactly: codes, identifiers and dates, and the FHIR codes that
+         the ConceptMaps of the zib package give as equal or equivalent to an ADA code -->
     <xsl:variable name="ada.doc" select="doc($ada)"/>
+    <xsl:variable name="maps" select="uri-collection($conceptmaps || '?select=ConceptMap-*.json')!json-doc(.)"/>
     <xsl:variable name="ada.exact" as="map(xs:string, xs:string)">
         <xsl:map>
             <xsl:for-each-group select="$ada.doc//*[@value][@root or @datatype = ('datetime', 'date', 'boolean')][not(@code)]/@value | $ada.doc//@code" group-by="string(.)">
                 <xsl:map-entry key="current-grouping-key()" select="string-join(distinct-values(current-group()/../local-name()), ', ')"/>
+            </xsl:for-each-group>
+            <xsl:for-each-group select="$ada.doc//*[@code]" group-by="string(@code)">
+                <xsl:variable name="code" select="current-grouping-key()"/>
+                <xsl:variable name="targets" select="distinct-values(for $g in $maps!array:flatten(?group), $e in array:flatten($g?element)[?code = $code], $t in array:flatten($e?target)[(?equivalence, ?relationship) = ('equal', 'equivalent')] return string($t?code))[not(. = $code)]"/>
+                <xsl:for-each select="$targets[not(. = $ada.doc//@code)]">
+                    <xsl:map-entry key="." select="string-join(distinct-values(current-group()/local-name()), ', ') || ' (' || $code || ', via ConceptMap)'"/>
+                </xsl:for-each>
             </xsl:for-each-group>
         </xsl:map>
     </xsl:variable>
@@ -345,7 +358,8 @@
                 <xsl:sequence select="'| ' || $r?name || ' | ' || (if (exists($r?children)) then $r?name || '.xml' else 'none') || ' | ' || string-join($unchecked, ', ') || ' | ' || string-join(sort($missing), ', ') || ' |'"/>
             </xsl:for-each>
             <xsl:sequence select="'', '## Test data that no fixture checks exactly', '', 'Codes, identifiers and dates from the ADA instance that do not occur as an exact value in any fixture.', '', '| Value | ADA element |', '| --- | --- |'"/>
-            <xsl:for-each select="sort(map:keys($ada.exact))[not(. = $exact.used)][. != 'T']">
+            <xsl:variable name="translated" select="$exact.used[map:contains($ada.exact, .)]!$ada.exact(.)[contains(., 'via ConceptMap')]!replace(., '^.*\((.*), via ConceptMap\)$', '$1')"/>
+            <xsl:for-each select="sort(map:keys($ada.exact))[not(. = ($exact.used, $translated))][. != 'T']">
                 <xsl:sequence select="'| ' || . || ' | ' || $ada.exact(.) || ' |'"/>
             </xsl:for-each>
         </xsl:variable>

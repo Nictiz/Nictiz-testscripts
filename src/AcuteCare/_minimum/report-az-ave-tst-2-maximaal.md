@@ -24,6 +24,5 @@ Codes, identifiers and dates from the ADA instance that do not occur as an exact
 | --- | --- |
 | 25-2020-10-1 | ritnummer |
 | 30.000 | specialisme |
-| F | geslacht |
 | NL | land |
 | OTH | relatie |

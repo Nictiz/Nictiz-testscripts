@@ -10,7 +10,7 @@ The fixtures and asserts are generated. Do not edit them by hand.
 src/AcuteCare/_minimum/make-minimum.sh
 ```
 
-Then build `src/AcuteCare/Test` as usual. The script needs Saxon from `lib/`, which a build downloads, and the package `nictiz.nl.az` 1.0.0-beta.1, which the script downloads when it is not in the local FHIR package cache.
+Then build `src/AcuteCare/Test` as usual. The script needs Saxon from `lib/`, which a build downloads, and the packages `nictiz.nl.az` 1.0.0-beta.1 and `nictiz.fhir.nl.r4.zib2020` 0.12.0-beta.4, which the script downloads when they are not in the local FHIR package cache.
 
 Run it again when the test data, the Bundles or the profiles change.
 
@@ -21,6 +21,7 @@ Run it again when the test data, the Bundles or the profiles change.
 | Transaction Bundle per scenario | `src/AcuteCare/Test/_reference/bundles/bundle-[scenario].xml` |
 | ADA instance per scenario, the functional test data | `ada/[scenario].xml`, copied from [ART-DECOR](https://decor.nictiz.nl/art-decor/ada-data/db/hg-1.0.0/data/) |
 | Sender obligations | the profiles `hg-*-AmbulanceHAP` in the package `nictiz.nl.az` |
+| Translation of zib codes to FHIR codes | the ConceptMaps in the package `nictiz.fhir.nl.r4.zib2020`, a dependency of `nictiz.nl.az` |
 
 ## Output
 
@@ -49,9 +50,12 @@ How strictly a value is checked follows the content assert rules of the NTS tool
 | Narrative | present |
 | `Identifier.system` | exact when `Identifier.value` is exact |
 | Code, identifier or date from the ADA instance | exact |
+| FHIR code that a zib ConceptMap gives as equal or equivalent to an ADA code, such as `female` for `F` | exact |
 | Free text from the ADA instance | a value is present |
 | Other value of an obligated element | a value is present |
 | Other value, added in the conversion to FHIR | not checked |
+
+A ConceptMap is matched on the ADA code only, not on its code system.
 
 An obligated element of which no content is checked must still be present. Repeated elements that end up identical are checked once. For example, the 31 treatment sections of the maximal scenario become one required treatment section.
 
