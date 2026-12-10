@@ -84,3 +84,13 @@ A resource type that occurs more than once in the Bundle, such as Organization, 
 ## What this adds to profile validation
 
 Profile validation accepts both the minimal and the maximal Bundle, so a system that sends only the minimal content in the maximal scenario passes it. The minimum fixtures of the maximal scenario require the elements with `SHALL:populate-if-known` that the test data fills, such as the name, gender and birth date of the patient, `ServiceRequest.patientInstruction` and the optional Composition sections. They also require the identifiers and codes of the test data.
+
+## Use of generative AI
+
+The generator in this folder (`make-minimum.xsl` and `make-minimum.sh`) and this README were written with GenAI on the instructions of Interoplab (Niek). The two `nts:include` lines in each Sending-system script and the `_reference/minimum/**` entry in `loadresources.exclude` were added the same way.
+
+The minimum fixtures, the components `fixtures.minimum.[scenario]` and `assert.minimum.[scenario]`, and the reports are output of the generator. Running it again gives the same result.
+
+Not generated: the ADA instances, copied from ART-DECOR; the Bundles; the TestScripts; and the profiles and obligations of `nictiz.nl.az`.
+
+The fixtures have been checked in Conformancelab runs of both scenarios. The code itself has not been reviewed line by line by a person.
