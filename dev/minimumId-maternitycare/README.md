@@ -12,6 +12,8 @@ Deze map bevat één testdataset: [06-alle-vijf-fout.xml](06-alle-vijf-fout.xml)
 
 De server moet transactions en PUT met opgegeven id ondersteunen. De upload maakt testresources aan of overschrijft resources met dezelfde test-id's. De upload verwijdert geen bestaande resources. Gebruik de patiëntcontext **`testid-KIM-K-XXX-ZHANGANAK-XXX-VISSER`**; het token van de testclient moet toegang tot die patiënt geven. Oudere uploads kunnen extra zoekresultaten veroorzaken als de server de patiëntcontext niet beperkt.
 
+Voor het ophalen is in `Configuration/QualificationTokens.json` het token `135f6d50-6282-4e58-83bf-afc5ff715e9c` gekoppeld aan zowel `testid-KIM-K-XXX-ZHANGANAK-XXX-VISSER` als `testid-JORIS-VISSER`, volgens hetzelfde patroon als de oorspronkelijke casus. Laad de bijgewerkte tokenconfiguratie in de testserver die dit bestand gebruikt. Stel voor de ophaalrequests de header `Authorization: Bearer 135f6d50-6282-4e58-83bf-afc5ff715e9c` in, of kies in Postman Bearer Token en vul alleen de tokenwaarde in. Dit configureert de lokale koppelingen; activering op de server is nog niet uitgevoerd.
+
 De datums in dit bestand zijn vast ingevuld met **T = 15 december 2026**. Gebruik dezelfde referentiedatum in de vergelijkingsomgeving. Bij een andere T moeten de datumafhankelijke waarden eerst worden aangepast aan de relatieve DATE- en DATETIME-expressies uit de bronresources; anders ontstaan extra datumafwijkingen.
 
 Een succesvolle upload bevestigt alleen de opslag. De minimumId-vergelijking gebeurt bij uitvoering van het FullComparison-script. Controleer bij afwijzing of normalisatie door de server eerst de opgeslagen inhoud; een opslagfout is nog geen resultaat van de minimumId-controle.
