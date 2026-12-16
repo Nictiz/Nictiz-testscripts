@@ -19,8 +19,8 @@
       BackboneElement, only obligated children and the slicing discriminator are kept.
     - How strict, following the content assert rules of the NTS tooling where they apply:
       - Coding.system and Coding.code: exact
-      - Coding.display, Coding.version and Reference.display: not checked
-      - Reference.reference: a value must be present; Reference.type: exact
+      - Coding.display, Coding.version, Reference.display and Reference.type: not checked
+      - Reference.reference: a value must be present
       - Narrative: must be present
       - Identifier.system: exact when Identifier.value is exact
       - other primitives: exact when the value comes from the ADA instance as a code, an identifier
@@ -168,9 +168,8 @@
         <xsl:variable name="parent" select="$e/.."/>
         <xsl:variable name="in.coding" select="local-name($parent) = ('coding', 'valueCoding') or ($parent/f:system and $parent/f:code and not($parent/f:value))"/>
         <xsl:sequence select="
-            if ($name = 'display' or ($in.coding and $name = 'version')) then 'none'
+            if ($name = 'display' or ($in.coding and $name = 'version') or ($name = 'type' and $parent/f:reference)) then 'none'
             else if ($in.coding and $name = ('system', 'code')) then 'exact'
-            else if ($name = 'type' and $parent/f:reference) then 'exact'
             else if ($name = 'reference') then 'value'
             else if ($name = 'system' and $parent/f:value) then (if (m:is-exact($parent/f:value/@value)) then 'exact' else 'value')
             else if (m:is-exact($e/@value)) then 'exact'

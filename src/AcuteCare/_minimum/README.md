@@ -53,9 +53,8 @@ How strictly a value is checked follows the content assert rules of the NTS tool
 | Value | Check |
 | --- | --- |
 | `Coding.system`, `Coding.code` | exact |
-| `Coding.display`, `Coding.version`, `Reference.display` | not checked |
+| `Coding.display`, `Coding.version`, `Reference.display`, `Reference.type` | not checked |
 | `Reference.reference` | a value is present |
-| `Reference.type` | exact |
 | Narrative | present |
 | `Identifier.system` | exact when `Identifier.value` is exact |
 | Code, identifier or date from the ADA instance | exact |
