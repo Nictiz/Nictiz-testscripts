@@ -376,6 +376,15 @@
                 <xsl:for-each select="$fixtures">
                     <xsl:variable name="r" select="."/>
                     <xsl:variable name="selector" select="m:selector($r)"/>
+                    <!-- All comparisons share one test, so a failed selection does not stop it:
+                         the comparisons of the other resources still run -->
+                    <action>
+                        <assert>
+                            <description value="Confirm that the Bundle sent contains exactly one {$r?type}{if ($r?unique) then '' else ' ' || m:selector-text($r)}."/>
+                            <direction value="request"/>
+                            <expression value="{$selector}.count() = 1"/>
+                        </assert>
+                    </action>
                     <action>
                         <assert>
                             <description value="Confirm that the {$r?type}{if ($r?unique) then '' else ' ' || m:selector-text($r)} sent contains the minimum content of scenario {$scenario}."/>
