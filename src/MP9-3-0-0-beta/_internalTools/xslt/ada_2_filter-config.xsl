@@ -131,6 +131,12 @@
         <xsl:for-each select="$inAda/product_code">
             <xsl:value-of select="concat('&amp;medication.code=urn:oid:', @codeSystem, '|', @code)"/>
         </xsl:for-each>
+        
+        <xsl:for-each select="$inAda/laatste_stop">
+            <xsl:if test="@value=true()">
+                <xsl:value-of select="'$latest-stop'"/>
+            </xsl:if>
+        </xsl:for-each>
 
         <xsl:for-each select="$inAda/gebruiksperiode[*]">
             <xsl:variable name="periodParam" as="node()*">

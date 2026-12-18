@@ -559,7 +559,7 @@
         
         <xsl:variable name="theParamPartsLatestStop">
             <xsl:choose>
-                <xsl:when test="contains($additionalScenarioParams, '${DATE, T, D' )">
+                <xsl:when test="contains($additionalScenarioParams, 'latest-stop')">
                     <xsl:value-of select="concat('category=http://snomed.info/sct|', $matchCategoryCode, '&amp;_include=', $matchResource, ':medication')"/>
                 </xsl:when>
             </xsl:choose>
@@ -598,7 +598,7 @@
         </xsl:variable>
         <xsl:variable name="theScenarioParams" select="concat('?patient.identifier=', $bsnSystem, '|', $patientBsn, '&amp;', $theParamParts, $theAdditionalParamParts)"/>
         <xsl:variable name="theScenarioParamsMedMij" select="concat('?', $theParamParts , $theAdditionalParamParts)"/>
-        <xsl:variable name="theScenarioParamsLatestStop" select="concat('?patient=', $bsnSystem, '|', $patientBsn, '&amp;', $theParamPartsLatestStop, $theAdditionalParamParts)"/>
+        <xsl:variable name="theScenarioParamsLatestStop" select="concat('/$latest-stop?patient=', $bsnSystem, '|', $patientBsn, '&amp;', $theParamPartsLatestStop, $theAdditionalParamParts)"/>
         
         
         <xsl:variable name="returnCount" select="count($adaInstance/medicamenteuze_behandeling/*[not(self::identificatie)] | $adaInstance//medicamenteuze_behandeling_id/parent::node())"/>
@@ -658,16 +658,27 @@
                     <xsl:choose>
                         <xsl:when test="$transactionTypeNormalized = 'retrieve'">
                             <!-- retrieve request -->
-                            <nts:include value="test.client.search" scope="common" nts:in-targets="#default">
-                                <nts:with-parameter name="description" value="Test client to retrieve {$matchResource} resource(s) representing MP9 building block {$buildingBlockLong}"/>
-                                <nts:with-parameter name="resource" value="{$matchResource}"/>
-                                <nts:with-parameter name="params" value="{$theScenarioParams}"/>
-                            </nts:include>
-                            <nts:include value="medmij/test.phr.search" useToken="true" scope="common" nts:in-targets="MedMij">
-                                <nts:with-parameter name="description" value="Test PHR client to retrieve {$matchResource} resource(s) representing MP9 building block {$buildingBlockLong}"/>
-                                <nts:with-parameter name="resource" value="{$matchResource}"/>
-                                <nts:with-parameter name="params" value="{$theScenarioParamsMedMij}"/>
-                            </nts:include>
+                            <xsl:choose>
+                                <xsl:when test="$theScenarioParamsLatestStop">
+                                    <nts:include value="test.client.operation" scope="common" nts:in-targets="#default">
+                                        <nts:with-parameter name="description" value="Test client to retrieve the latest stop of the {$matchResource} resource(s) representing MP9 building block {$buildingBlockLong}"/>
+                                        <nts:with-parameter name="resource" value="{$matchResource}"/>
+                                        <nts:with-parameter name="params" value="{$theScenarioParamsLatestStop}"/>
+                                    </nts:include>
+                                </xsl:when>
+                                <xsl:when test="$theScenarioParams">
+                                    <nts:include value="test.client.search" scope="common" nts:in-targets="#default">
+                                        <nts:with-parameter name="description" value="Test client to retrieve {$matchResource} resource(s) representing MP9 building block {$buildingBlockLong}"/>
+                                        <nts:with-parameter name="resource" value="{$matchResource}"/>
+                                        <nts:with-parameter name="params" value="{$theScenarioParams}"/>
+                                    </nts:include>
+                                    <nts:include value="medmij/test.phr.search" useToken="true" scope="common" nts:in-targets="MedMij">
+                                        <nts:with-parameter name="description" value="Test PHR client to retrieve {$matchResource} resource(s) representing MP9 building block {$buildingBlockLong}"/>
+                                        <nts:with-parameter name="resource" value="{$matchResource}"/>
+                                        <nts:with-parameter name="params" value="{$theScenarioParamsMedMij}"/>
+                                    </nts:include>
+                                </xsl:when>
+                            </xsl:choose>
                             
                             <nts:include value="canary-assert.response.successfulSearch" scope="common"/>
                             <nts:include value="assert-returnCount" scope="project">
@@ -679,14 +690,6 @@
                                 <nts:with-parameter name="resource" value="Medication"/>
                                 <nts:with-parameter name="count" value="{$expectedMedCount}"/>
                             </nts:include> 
-                            <!-- latestStop operation -->
-                            <xsl:if test="$theScenarioParamsLatestStop">
-                            <nts:include value="test.client.search" scope="common" nts:in-targets="#default">
-                                <nts:with-parameter name="description" value="Test client to retrieve the latest stop of the {$matchResource} resource(s) representing MP9 building block {$buildingBlockLong}"/>
-                                <nts:with-parameter name="resource" value="{$matchResource}"/>
-                                <nts:with-parameter name="params" value="{$theScenarioParamsLatestStop}"/>
-                            </nts:include>
-                            </xsl:if>
                         </xsl:when>
                         <xsl:when test="$transactionTypeNormalized = 'serve'">                           
                             <!--NICTIZ-29763 removed CheckContent from target so no content asserts scripts will be generated
