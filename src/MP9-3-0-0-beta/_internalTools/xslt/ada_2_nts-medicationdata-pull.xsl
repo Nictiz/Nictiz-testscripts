@@ -694,16 +694,28 @@
                         <xsl:when test="$transactionTypeNormalized = 'serve'">                           
                             <!--NICTIZ-29763 removed CheckContent from target so no content asserts scripts will be generated
                                  <nts:include value="test.server.search" scope="common" nts:in-targets="#default CheckContent">-->
-                            <nts:include value="test.server.search" scope="common" nts:in-targets="#default">
-                                <nts:with-parameter name="description" value="Test server to serve {$matchResource} resource(s) representing MP9 building block {$buildingBlockLong}"/>
-                                <nts:with-parameter name="resource" value="{$matchResource}"/>
-                                <nts:with-parameter name="params" value="{$theScenarioParams}"/>
-                            </nts:include>
-                            <nts:include value="medmij/test.xis.search" useToken="true" scope="common" nts:in-targets="MedMij">
-                                <nts:with-parameter name="description" value="Test XIS server to serve {$matchResource} resource(s) representing MP9 building block {$buildingBlockLong}"/>
-                                <nts:with-parameter name="resource" value="{$matchResource}"/>
-                                <nts:with-parameter name="params" value="{$theScenarioParamsMedMij}"/>
-                            </nts:include>
+                            
+                            <xsl:choose>
+                                <xsl:when test="string-length($theParamPartsLatestStop) > 0">
+                                    <nts:include value="test.server.operation" scope="common" nts:in-targets="#default">
+                                        <nts:with-parameter name="description" value="Test server to serve the latest stop of the {$matchResource} resource(s) representing MP9 building block {$buildingBlockLong}"/>
+                                        <nts:with-parameter name="resource" value="{$matchResource}"/>
+                                        <nts:with-parameter name="params" value="{$theScenarioParamsLatestStop}"/>
+                                    </nts:include>
+                                </xsl:when>
+                                <xsl:when test="$theScenarioParams">
+                                    <nts:include value="test.server.search" scope="common" nts:in-targets="#default">
+                                        <nts:with-parameter name="description" value="Test server to serve {$matchResource} resource(s) representing MP9 building block {$buildingBlockLong}"/>
+                                        <nts:with-parameter name="resource" value="{$matchResource}"/>
+                                        <nts:with-parameter name="params" value="{$theScenarioParams}"/>
+                                    </nts:include>
+                                    <nts:include value="medmij/test.xis.search" useToken="true" scope="common" nts:in-targets="MedMij">
+                                        <nts:with-parameter name="description" value="Test XIS server to serve {$matchResource} resource(s) representing MP9 building block {$buildingBlockLong}"/>
+                                        <nts:with-parameter name="resource" value="{$matchResource}"/>
+                                        <nts:with-parameter name="params" value="{$theScenarioParamsMedMij}"/>
+                                    </nts:include>
+                                </xsl:when>
+                            </xsl:choose>
                             
                             <nts:include value="assert.response.successfulSearch" scope="common"/>
                             <nts:include value="assert-responseBundleContent-noMM"/>
