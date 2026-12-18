@@ -659,7 +659,7 @@
                         <xsl:when test="$transactionTypeNormalized = 'retrieve'">
                             <!-- retrieve request -->
                             <xsl:choose>
-                                <xsl:when test="$theScenarioParamsLatestStop">
+                                <xsl:when test="string-length($theParamPartsLatestStop) > 0">
                                     <nts:include value="test.client.operation" scope="common" nts:in-targets="#default">
                                         <nts:with-parameter name="description" value="Test client to retrieve the latest stop of the {$matchResource} resource(s) representing MP9 building block {$buildingBlockLong}"/>
                                         <nts:with-parameter name="resource" value="{$matchResource}"/>
